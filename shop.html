@@ -4914,5 +4914,312 @@ submitOrder=async function(){
 };
 </script>
 
+<!-- ===== gift cards (catalog) ===== -->
+<style>
+.gk-tabs{display:flex;gap:6px;margin:8px 0 12px}
+.gk-tab{flex:1;padding:9px;border-radius:10px;border:1.5px solid #c9933a;background:#fff;color:#8a5a00;font-weight:700;cursor:pointer;font-size:13px}
+.gk-tab.on{background:#c9933a;color:#fff}
+.gk-amts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.gk-amt{padding:12px;border-radius:10px;border:2px solid #c9933a;background:#fffaf0;font-size:17px;font-weight:800;cursor:pointer;direction:ltr;color:#3d2a00}
+.gk-amt.on{background:#c9933a;color:#fff}
+#giftModal input,#giftModal textarea{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;margin-top:6px;box-sizing:border-box;font-family:inherit}
+.gk-pay{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.gk-pay button{flex:1;min-width:90px;padding:9px;border-radius:8px;border:1.5px solid var(--border);background:#fff;cursor:pointer;font-size:13px}
+.gk-pay button.on{border-color:var(--green);background:var(--green-l);font-weight:700}
+.gk-go{width:100%;margin-top:12px;background:var(--green);color:#fff;border:none;border-radius:10px;padding:13px;font-size:15px;font-weight:700;cursor:pointer}
+#gkCanvas{width:100%;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.2);margin-top:10px}
+</style>
+<div class="modal-ov" id="giftModal">
+  <div class="modal-box" style="max-width:500px;border-radius:16px">
+    <div style="text-align:center;font-size:34px">🎀</div>
+    <div class="iv-h" id="gkTitle"></div>
+    <div class="gk-tabs"><button class="gk-tab on" id="gkTabBuy" onclick="gkTab('buy')"></button><button class="gk-tab" id="gkTabBal" onclick="gkTab('bal')"></button></div>
+    <div id="gkBody"></div>
+    <button onclick="gkClose()" id="gkClose" style="width:100%;background:none;border:none;color:var(--gray);margin-top:8px;padding:10px;cursor:pointer;font-size:13px"></button>
+  </div>
+</div>
+<script>
+/*! qrcode-generator 1.4.4 — (c) 2009 Kazuhiko Arase — MIT license */
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,(function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1}))},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(t,r){var e=n("友");if(2!=e.length||38726!=(e[0]<<8|e[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}((function(){return qrcode}));
+// ===== ARÁDI gift card — shared renderer (POS + catalog) =====
+const GIFT_SITE='https://aradimcf.com/shop?gift=';
+// occasions: key → [emoji, fa, en, hu]
+const GIFT_OCC={
+  birthday:['🎂','تولدت مبارک','Happy Birthday','Boldog születésnapot'],
+  nowruz:['🌱','نوروز مبارک','Happy Nowruz','Boldog perzsa újévet'],
+  yalda:['🍉','یلدا مبارک','Happy Yalda Night','Boldog Jalda-éjszakát'],
+  christmas:['🎄','کریسمس مبارک','Merry Christmas','Boldog karácsonyt'],
+  newyear:['✨','سال نو مبارک','Happy New Year','Boldog új évet'],
+  wedding:['💍','ازدواجتان مبارک','Happy Wedding','Boldog házasságot'],
+  anniversary:['❤️','سالگرد ازدواج مبارک','Happy Anniversary','Boldog évfordulót'],
+  valentine:['🌹','ولنتاین مبارک','Happy Valentine\'s Day','Boldog Valentin-napot'],
+  mother:['💐','روز مادر مبارک','Happy Mother\'s Day','Boldog anyák napját'],
+  father:['👔','روز پدر مبارک','Happy Father\'s Day','Boldog apák napját'],
+  baby:['👶','قدم نو رسیده مبارک','Welcome, Little One','Isten hozott, kicsi'],
+  graduation:['🎓','فارغ‌التحصیلی مبارک','Happy Graduation','Gratulálunk a diplomához'],
+  ramadan:['🌙','عید فطر مبارک','Eid Mubarak','Áldott ünnepet'],
+  housewarming:['🏡','خانهٔ نو مبارک','Happy New Home','Boldog új otthont'],
+  thanks:['🙏','با سپاس','Thank You','Köszönjük']
+};
+function giftOccOptions(sel,L){ return '<option value="">'+(L||['— بدون مناسبت —'])[0]+'</option>'+Object.entries(GIFT_OCC).map(([k,v])=>`<option value="${k}"${k===sel?' selected':''}>${v[0]} ${v[1]} · ${v[2]}</option>`).join(''); }
+let _gcFonts=null;
+function gcLoadFonts(){
+  if(_gcFonts) return _gcFonts;
+  const base='https://cdn.jsdelivr.net/npm/@fontsource/vazirmatn@5.0.21/files/vazirmatn-';
+  const list=[['arabic',800],['latin',800],['latin-ext',800],['arabic',500],['latin',500],['latin-ext',500]];
+  _gcFonts=Promise.all(list.map(([s,w])=>{ try{ const f=new FontFace('GCVazir','url('+base+s+'-'+w+'-normal.woff2)',{weight:String(w)}); document.fonts.add(f); return f.load().catch(()=>null); }catch(e){ return null; } }))
+    .then(()=>true).catch(()=>false);
+  return Promise.race([_gcFonts,new Promise(r=>setTimeout(()=>r(false),3500))]);
+}
+function gcFmt(n){ return Number(n||0).toLocaleString('en-US'); }
+function gcStar(ctx,x,y,r,fill,stroke){ // 8-point khatam star
+  ctx.beginPath();
+  for(let i=0;i<16;i++){ const a=Math.PI/8*i, rr=i%2?r*0.55:r; ctx.lineTo(x+rr*Math.cos(a-Math.PI/2),y+rr*Math.sin(a-Math.PI/2)); }
+  ctx.closePath(); if(fill){ ctx.fillStyle=fill; ctx.fill(); } if(stroke){ ctx.strokeStyle=stroke; ctx.stroke(); }
+}
+// card = {code, amount, expires (YYYY-MM-DD), to, from, message}; draws 1600×1000 (credit-card ratio)
+async function drawGiftCard(canvas, card){
+  await gcLoadFonts();
+  const W=1600,H=1000; canvas.width=W; canvas.height=H; const c=canvas.getContext('2d');
+  const dir=t=>{ c.direction=/[\u0600-\u06FF]/.test(t)&&!/[A-Za-z]{3}/.test(t)?'rtl':'ltr'; };
+  const F=(w,s)=>`${w} ${s}px GCVazir, Vazirmatn, Tahoma, "Segoe UI", Arial, sans-serif`;
+  // background: deep lapis with a faint star lattice
+  const g=c.createLinearGradient(0,0,W,H); g.addColorStop(0,'#0f3470'); g.addColorStop(1,'#061a3d');
+  c.fillStyle=g; c.beginPath(); c.roundRect?c.roundRect(0,0,W,H,48):c.rect(0,0,W,H); c.fill();
+  c.save(); c.globalAlpha=0.08; c.lineWidth=2;
+  for(let y=-40;y<H+80;y+=120) for(let x=-40;x<W+80;x+=120) gcStar(c,x+((y/120)%2?60:0),y,34,null,'#e9c46a');
+  c.restore();
+  // gold double frame
+  c.strokeStyle='#d4a64a'; c.lineWidth=6; c.strokeRect(36,36,W-72,H-72); c.lineWidth=2; c.strokeRect(54,54,W-108,H-108);
+  [[54,54],[W-54,54],[54,H-54],[W-54,H-54]].forEach(([x,y])=>gcStar(c,x,y,30,'#d4a64a','#8a6a22'));
+  // mehrab arch behind the title
+  c.save(); c.strokeStyle='rgba(212,166,74,.55)'; c.lineWidth=3; c.beginPath();
+  c.moveTo(300,330); c.lineTo(300,230); c.quadraticCurveTo(300,120,520,92); c.quadraticCurveTo(740,120,740,230); c.lineTo(740,330); c.stroke(); c.restore();
+  // brand
+  c.textAlign='center'; c.fillStyle='#f3d27a'; c.font=F(800,120); c.fillText('ARÁDI',520,250);
+  c.fillStyle='#e9d9b0'; c.font=F(500,34); c.fillText('M A R K E T',520,305);
+  const occ=GIFT_OCC[card.occasion];
+  if(occ){
+    // occasion ribbon
+    c.save(); c.fillStyle='rgba(212,166,74,.16)'; c.strokeStyle='rgba(212,166,74,.7)'; c.lineWidth=2;
+    c.beginPath(); c.moveTo(150,350); c.lineTo(890,350); c.lineTo(860,395); c.lineTo(890,440); c.lineTo(150,440); c.lineTo(180,395); c.closePath(); c.fill(); c.stroke(); c.restore();
+    c.fillStyle='#ffffff'; c.font=F(800,54); c.direction='rtl'; c.fillText(occ[0]+'  '+occ[1],520,414); c.direction='ltr';
+    c.fillStyle='#f3e3b8'; c.font=F(500,32); c.fillText(occ[2]+'  ·  '+occ[3],520,482);
+    c.fillStyle='#9fb1d4'; c.font=F(500,24); c.direction='rtl'; c.fillText('کارت هدیه · Gift Card · Ajándékkártya',520,522); c.direction='ltr';
+  } else {
+    c.fillStyle='#ffffff'; c.font=F(800,58); c.direction='rtl'; c.fillText('کارت هدیه',520,410); c.direction='ltr';
+    c.fillStyle='#cfd8ea'; c.font=F(500,34); c.fillText('Gift Card  ·  Ajándékkártya',520,462);
+  }
+  // amount
+  c.fillStyle='#f3d27a'; c.font=F(800,occ?136:150); c.fillText(gcFmt(card.amount)+' Ft',520,occ?665:640);
+  // to / from / message
+  c.font=F(500,36); c.fillStyle='#ffffff'; let y=occ?730:715;
+  const line=t=>{ if(!t) return; dir(t); c.fillText(t.length>46?t.slice(0,45)+'…':t,520,y); y+=50; };
+  if(card.to) line('🎀 '+card.to);
+  if(card.message) { c.fillStyle='#e9d9b0'; line('«'+card.message+'»'); c.fillStyle='#ffffff'; }
+  if(card.from) line('— '+card.from);
+  // QR panel
+  const qx=1050,qy=170,qs=430;
+  c.fillStyle='#fffdf6'; c.beginPath(); c.roundRect?c.roundRect(qx-25,qy-25,qs+50,qs+50,28):c.rect(qx-25,qy-25,qs+50,qs+50); c.fill();
+  try{
+    const qr=qrcode(0,'M'); qr.addData(GIFT_SITE+card.code); qr.make();
+    const n=qr.getModuleCount(), m=qs/n; c.fillStyle='#061a3d';
+    for(let r=0;r<n;r++) for(let k=0;k<n;k++) if(qr.isDark(r,k)) c.fillRect(Math.floor(qx+k*m),Math.floor(qy+r*m),Math.ceil(m),Math.ceil(m));
+  }catch(e){ c.fillStyle='#061a3d'; c.font=F(500,28); c.fillText('QR',qx+qs/2,qy+qs/2); }
+  c.fillStyle='#f3d27a'; c.font=F(800,46); c.fillText(card.code,qx+qs/2,qy+qs+95);
+  c.fillStyle='#cfd8ea'; c.font=F(500,30);
+  const ex=String(card.expires||'').slice(0,10);
+  c.direction='ltr'; c.fillText('Valid until · Érvényes: '+ex.replace(/-/g,'.')+'.',qx+qs/2,qy+qs+148);
+  try{ const d=new Date(ex+'T12:00:00'); if(!isNaN(d)){ c.direction='rtl'; c.fillText('معتبر تا '+d.toLocaleDateString('fa-IR-u-ca-persian',{year:'numeric',month:'long',day:'numeric'}),qx+qs/2,qy+qs+192); c.direction='ltr'; } }catch(e){}
+  c.fillStyle='#9fb1d4'; c.font=F(500,26);
+  c.fillText('aradimcf.com/shop  ·  Balázs Béla u. 39, Budapest',W/2,H-82);
+  return canvas;
+}
+async function giftCardBlob(card){ const cv=document.createElement('canvas'); await drawGiftCard(cv,card); return await new Promise(r=>cv.toBlob(r,'image/png')); }
+function giftShareText(card){
+  const o=GIFT_OCC[card.occasion];
+  return `${o?o[0]+' '+o[1]+' · '+o[2]+' · '+o[3]+'\n':''}🎁 ARÁDI Market — کارت هدیه / Gift card / Ajándékkártya\n${gcFmt(card.amount)} Ft${card.to?' — '+card.to:''}\n${card.code}\n${GIFT_SITE}${card.code}\nمعتبر تا / Valid until: ${card.expires||''}`;
+}
+
+Object.assign(ERR_TXT,{
+  GIFT_INVALID:['کد کارت هدیه درست نیست.','This gift card code is not valid.','Az ajándékkártya kódja érvénytelen.'],
+  GIFT_EXPIRED:['تاریخ اعتبار این کارت هدیه گذشته است.','This gift card has expired.','Ez az ajándékkártya lejárt.'],
+  GIFT_EMPTY:['موجودی این کارت هدیه تمام شده است.','This gift card has no balance left.','Az ajándékkártyán nincs több egyenleg.'],
+  GIFT_VOID:['این کارت هدیه باطل شده است.','This gift card has been cancelled.','Ezt az ajándékkártyát érvénytelenítették.'],
+  GIFT_TOO_MANY:['تعداد تلاش‌ها زیاد بود. ۱۰ دقیقه بعد دوباره امتحان کنید.','Too many tries. Please try again in 10 minutes.','Túl sok próbálkozás. Kérjük, próbálja újra 10 perc múlva.'],
+  GIFT_AMOUNT:['مبلغ کارت هدیه باید بین ۳٬۰۰۰ و ۲۰۰٬۰۰۰ فورینت باشد.','The gift card amount must be between 3,000 and 200,000 Ft.','Az ajándékkártya összege 3 000 és 200 000 Ft között lehet.'],
+  GIFT_REQUEST:['این درخواست قبلاً ثبت شده است.','This request was already handled.','Ezt a kérést már feldolgoztuk.']
+});
+const GK={tab:'buy',amt:10000,pay:'revolut',card:null};
+const GK_AMTS=[5000,10000,20000,50000];
+function gkLbl(){
+  const b=document.getElementById('giftBtnText'); if(b) b.textContent=L3('کارت هدیه','Gift card','Ajándékkártya');
+  document.getElementById('gkTitle').textContent=L3('کارت هدیهٔ آرادی','ARÁDI gift card','ARÁDI ajándékkártya');
+  document.getElementById('gkTabBuy').textContent=L3('🎁 خرید کارت','🎁 Buy a card','🎁 Kártya vásárlása');
+  document.getElementById('gkTabBal').textContent=L3('🔍 موجودی کارت من','🔍 Check my card','🔍 Egyenleg');
+  document.getElementById('gkClose').textContent=L3('بستن','Close','Bezárás');
+  const gl=document.getElementById('gcLabel'); if(gl) gl.textContent=L3('🎀 کارت هدیه (اختیاری)','🎀 Gift card (optional)','🎀 Ajándékkártya (nem kötelező)');
+  const ga=document.getElementById('gcApplyBtn'); if(ga) ga.textContent=appliedGift?L3('حذف','Remove','Törlés'):L3('اعمال','Apply','Beváltás');
+}
+function openGift(tab,code){ GK.tab=tab||'buy'; document.getElementById('giftModal').classList.add('open'); gkTab(GK.tab,code); }
+function gkClose(){ document.getElementById('giftModal').classList.remove('open'); }
+function gkTab(t,code){
+  GK.tab=t; gkLbl();
+  document.getElementById('gkTabBuy').classList.toggle('on',t==='buy'); document.getElementById('gkTabBal').classList.toggle('on',t==='bal');
+  const B=document.getElementById('gkBody');
+  if(t==='buy'){
+    const custom=!GK_AMTS.includes(GK.amt);
+    B.innerHTML=`<div style="font-size:13px;color:#555;line-height:1.8;margin-bottom:10px">${L3('یک هدیهٔ خوش‌طعم! گیرنده هر وقت خواست (تا یک سال) در فروشگاه یا از کاتالوگ آنلاین خرید می‌کند. اگر خریدش بیشتر بود، فقط مابقی را می‌پردازد.','A tasty present! The receiver can shop in our store or online any time within one year. If they buy more, they just pay the difference.','Ízletes ajándék! A megajándékozott egy éven belül bármikor vásárolhat üzletünkben vagy online. Ha többet vásárol, csak a különbözetet fizeti.')}</div>
+     <div class="gk-amts">${GK_AMTS.map(a=>`<button class="gk-amt${GK.amt===a?' on':''}" onclick="GK.amt=${a};gkTab('buy')">${a.toLocaleString('en-US')} Ft</button>`).join('')}</div>
+     <input type="number" id="gkCustom" inputmode="numeric" min="3000" max="200000" style="direction:ltr" placeholder="${L3('مبلغ دلخواه (۳٬۰۰۰ تا ۲۰۰٬۰۰۰)','Other amount (3,000 – 200,000)','Egyéb összeg (3 000 – 200 000)')}" value="${custom&&GK.amt?GK.amt:''}" oninput="GK.amt=Number(this.value)||0;document.querySelectorAll('.gk-amt').forEach(b=>b.classList.remove('on'))">
+     <input id="gkName" placeholder="${L3('نام شما *','Your name *','Az Ön neve *')}">
+     <input id="gkPhone" type="tel" style="direction:ltr" placeholder="${L3('شماره تماس شما *','Your phone *','Telefonszáma *')} (+36…)">
+     <input id="gkTo" placeholder="${L3('اسم گیرنده (روی کارت)','Receiver\'s name (on the card)','A megajándékozott neve (a kártyán)')}">
+     <select id="gkOcc" style="width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;margin-top:6px;background:#fff">${giftOccOptions(GK.occ||'',[L3('🎉 مناسبت (اختیاری)','🎉 Occasion (optional)','🎉 Alkalom (nem kötelező)')])}</select>
+     <input id="gkMsg" maxlength="60" placeholder="${L3('پیام کوتاه روی کارت','Short message on the card','Rövid üzenet a kártyán')}">
+     <div style="font-size:13px;font-weight:700;margin-top:10px">${L3('پرداخت','Payment','Fizetés')}</div>
+     <div class="gk-pay">${[['revolut','Revolut'],['wise','Wise'],['store',L3('در فروشگاه','In store','Az üzletben')]].map(([k,l])=>`<button class="${GK.pay===k?'on':''}" onclick="GK.pay='${k}';this.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===this))">${l}</button>`).join('')}</div>
+     <button class="gk-go" id="gkBuyBtn" onclick="gkBuy()">🎁 ${L3('ثبت درخواست کارت هدیه','Request the gift card','Ajándékkártya igénylése')}</button>
+     <div id="gkOut" style="margin-top:10px;font-size:13px;line-height:1.8"></div>`;
+    try{ const m=JSON.parse(localStorage.getItem('aradi_member')||'null'); if(m){ if(m.name) document.getElementById('gkName').value=m.name; if(m.phone) document.getElementById('gkPhone').value=m.phone; } }catch(e){}
+  } else {
+    B.innerHTML=`<div style="display:flex;gap:8px"><input id="gkCode" style="flex:1;direction:ltr;text-transform:uppercase;margin-top:0" placeholder="GIFT-XXXXX-XXXXX" value="${escH(code||'')}"><button class="gk-go" style="width:auto;margin-top:0;padding:10px 16px" onclick="gkCheck()">${L3('بررسی','Check','Ellenőrzés')}</button></div>
+     <div id="gkOut" style="margin-top:10px;font-size:14px;line-height:1.8"></div>`;
+    document.getElementById('gkCode').addEventListener('keydown',e=>{ if(e.key==='Enter') gkCheck(); });
+    if(code) gkCheck();
+  }
+}
+function gkCodeFrom(t){ const m=String(t||'').toUpperCase().match(/GIFT[\s\-_]*([A-Z0-9]{5})[\s\-_]*([A-Z0-9]{5})/); return m?('GIFT-'+m[1]+'-'+m[2]):null; }
+async function gkBuy(){
+  const out=document.getElementById('gkOut'), amt=Math.round(Number(GK.amt)||0);
+  const name=document.getElementById('gkName').value.trim(), phone=document.getElementById('gkPhone').value.trim();
+  if(amt<3000||amt>200000){ out.innerHTML='<span style="color:var(--red)">❌ '+L3(...ERR_TXT.GIFT_AMOUNT)+'</span>'; return; }
+  if(!name||phone.replace(/\D/g,'').length<8){ out.innerHTML='<span style="color:var(--red)">❌ '+L3(...ERR_TXT.ORDER_NAME_PHONE)+'</span>'; return; }
+  const btn=document.getElementById('gkBuyBtn'); btn.disabled=true;
+  let r; try{ r=await db.rpc('gift_request',{p:{amount:amt,buyer_name:name,buyer_phone:phone,receiver_name:document.getElementById('gkTo').value.trim(),message:document.getElementById('gkMsg').value.trim(),occasion:document.getElementById('gkOcc').value,pay_method:GK.pay,lang:currentLang}}); }catch(e){ r={error:e}; }
+  btn.disabled=false;
+  if(r.error){ out.innerHTML='<span style="color:var(--red)">❌ '+(rpcErrText(r.error)||L3('ارسال نشد. دوباره امتحان کنید یا تماس بگیرید: +36 70 594 5722','Could not send. Please try again or call +36 70 594 5722','Nem sikerült elküldeni. Próbálja újra, vagy hívjon: +36 70 594 5722'))+'</span>'; return; }
+  const f=amt.toLocaleString('en-US')+' Ft';
+  document.getElementById('gkBody').innerHTML=`<div style="background:var(--green-l);border-radius:12px;padding:14px;font-size:14px;line-height:1.9;text-align:center">✅ ${L3(
+    `درخواست کارت هدیهٔ <b dir="ltr">${f}</b> ثبت شد.<br>${GK.pay==='store'?'هر وقت به فروشگاه آمدید، پرداخت کنید و کارت چاپی را تحویل بگیرید.':'به‌زودی برای پرداخت با شما تماس می‌گیریم. بعد از پرداخت، کارت هدیه (با کد و QR) برایتان فرستاده می‌شود.'}`,
+    `Your <b>${f}</b> gift card request has been received.<br>${GK.pay==='store'?'Pay in our store any time and take the printed card.':'We will contact you shortly about the payment. After payment we send you the gift card (with code and QR).'}`,
+    `<b>${f}</b> összegű ajándékkártya-igénylését rögzítettük.<br>${GK.pay==='store'?'Fizessen az üzletben, és vigye el a nyomtatott kártyát.':'Hamarosan felvesszük Önnel a kapcsolatot a fizetés miatt. Fizetés után elküldjük az ajándékkártyát (kóddal és QR-kóddal).'}`)}</div>`;
+}
+async function gkCheck(){
+  const out=document.getElementById('gkOut'), code=gkCodeFrom(document.getElementById('gkCode').value);
+  if(!code){ out.innerHTML='<span style="color:var(--red)">❌ '+L3(...ERR_TXT.GIFT_INVALID)+'</span>'; return; }
+  document.getElementById('gkCode').value=code;
+  let r; try{ r=await db.rpc('gift_check',{p_code:code}); }catch(e){ r={error:e}; }
+  if(r.error){ out.innerHTML='<span style="color:var(--red)">❌ '+(rpcErrText(r.error)||String(r.error.message||r.error))+'</span>'; return; }
+  const d=r.data||{};
+  if(!d.ok){ out.innerHTML='<span style="color:var(--red)">❌ '+L3(...(ERR_TXT[d.reason]||ERR_TXT.GIFT_INVALID))+'</span>'+(d.expires?`<div style="font-size:12px;color:#777">${L3('اعتبار تا','Valid until','Érvényes')}: <span dir="ltr">${escH(d.expires)}</span></div>`:''); return; }
+  GK.card={code:d.code,amount:d.initial,expires:d.expires,to:d.to||'',from:d.from||'',message:d.message||'',occasion:d.occasion||''};
+  out.innerHTML=`<div style="text-align:center"><div>${L3('موجودی کارت','Balance','Egyenleg')}: <b style="color:var(--green);font-size:20px" dir="ltr">${Number(d.balance).toLocaleString('en-US')} Ft</b></div>
+    <div style="font-size:12px;color:#777">${L3('اعتبار تا','Valid until','Érvényes')}: <span dir="ltr">${escH(d.expires)}</span></div></div>
+    <canvas id="gkCanvas"></canvas>
+    <button class="gk-go" onclick="gkUse()">🛒 ${L3('خرید آنلاین با این کارت','Shop online with this card','Vásárlás online ezzel a kártyával')}</button>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="gk-go" style="background:#fff;color:var(--green);border:1.5px solid var(--green);margin-top:0" onclick="gkSave()">💾 ${L3('ذخیرهٔ تصویر','Save image','Kép mentése')}</button>
+    <button class="gk-go" style="background:#fff;color:var(--green);border:1.5px solid var(--green);margin-top:0" onclick="gkShare()">📤 ${L3('اشتراک','Share','Megosztás')}</button></div>`;
+  try{ await drawGiftCard(document.getElementById('gkCanvas'),GK.card); }catch(e){}
+}
+function gkSave(){ const a=document.createElement('a'); a.href=document.getElementById('gkCanvas').toDataURL('image/png'); a.download='ARADI-'+GK.card.code+'.png'; a.click(); }
+async function gkShare(){ try{ const b=await giftCardBlob(GK.card); const f=new File([b],'ARADI-'+GK.card.code+'.png',{type:'image/png'}); if(navigator.canShare&&navigator.canShare({files:[f]})) return await navigator.share({files:[f],text:giftShareText(GK.card)}); await navigator.share({text:giftShareText(GK.card)}); }catch(e){ try{ await navigator.clipboard.writeText(giftShareText(GK.card)); alert(L3('کپی شد','Copied','Másolva')); }catch(_){} } }
+function gkUse(){
+  try{ localStorage.setItem('aradi_gift',GK.card.code); }catch(e){}
+  const i=document.getElementById('gcCode'); if(i) i.value=GK.card.code;
+  gkClose();
+  alert(L3('کد کارت ذخیره شد. محصولات را به سبد اضافه کنید؛ هنگام ثبت سفارش، مبلغ کارت از جمع کم می‌شود.','Card saved. Add products to your cart — the card is taken off the total at checkout.','Kártya elmentve. Tegyen termékeket a kosárba — a pénztárnál levonjuk az összegből.'));
+}
+
+// ---------- checkout: pay with a gift card ----------
+let appliedGift=null;
+(function(){
+  const ref=document.getElementById('referralGroup'); if(!ref||document.getElementById('giftGroup')) return;
+  const g=document.createElement('div'); g.className='form-group'; g.id='giftGroup';
+  g.innerHTML=`<label id="gcLabel"></label><div style="display:flex;gap:8px"><input type="text" id="gcCode" placeholder="GIFT-XXXXX-XXXXX" style="flex:1;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;direction:ltr;text-transform:uppercase">
+    <button id="gcApplyBtn" onclick="gcApply()" style="background:#c9933a;color:white;border:none;border-radius:8px;padding:10px 14px;cursor:pointer;font-size:13px"></button></div><div id="gcResult" style="font-size:12px;margin-top:5px"></div>`;
+  ref.after(g);
+  try{ const s=localStorage.getItem('aradi_gift'); if(s) document.getElementById('gcCode').value=s; }catch(e){}
+  document.getElementById('gcCode').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); gcApply(); } });
+  gkLbl();
+})();
+function gcShowApplied(){
+  const r=document.getElementById('gcResult'); if(!r) return;
+  r.innerHTML=appliedGift?`<span style="color:var(--green)">✅ ${L3('موجودی کارت','Card balance','Kártya egyenlege')}: <b dir="ltr">${appliedGift.balance.toLocaleString('en-US')} Ft</b></span>`:'';
+  gkLbl();
+}
+async function gcApply(){
+  const r=document.getElementById('gcResult');
+  if(appliedGift){ appliedGift=null; document.getElementById('gcCode').value=''; try{ localStorage.removeItem('aradi_gift'); }catch(e){} gcShowApplied(); updateOrderSummary(); return; }
+  const code=gkCodeFrom(document.getElementById('gcCode').value);
+  if(!code){ r.innerHTML='<span style="color:var(--red)">❌ '+L3(...ERR_TXT.GIFT_INVALID)+'</span>'; return; }
+  document.getElementById('gcCode').value=code;
+  let res; try{ res=await db.rpc('gift_check',{p_code:code}); }catch(e){ res={error:e}; }
+  if(res.error){ r.innerHTML='<span style="color:var(--red)">❌ '+(rpcErrText(res.error)||String(res.error.message||res.error))+'</span>'; return; }
+  const d=res.data||{};
+  if(!d.ok){ r.innerHTML='<span style="color:var(--red)">❌ '+L3(...(ERR_TXT[d.reason]||ERR_TXT.GIFT_INVALID))+'</span>'; return; }
+  appliedGift={code:d.code,balance:Number(d.balance)||0};
+  try{ localStorage.setItem('aradi_gift',d.code); }catch(e){}
+  gcShowApplied(); updateOrderSummary();
+}
+const _gotGift=getOrderTotals;
+getOrderTotals=function(){
+  const t=_gotGift.apply(this,arguments);
+  t.giftDisc=appliedGift?Math.min(appliedGift.balance,t.total):0;
+  t.totalBeforeGift=t.total; t.total=Math.max(0,t.total-t.giftDisc);
+  return t;
+};
+const _uosGift=updateOrderSummary;
+updateOrderSummary=function(){
+  const r=_uosGift.apply(this,arguments);
+  try{ const {giftDisc}=getOrderTotals(); const box=document.getElementById('orderSummaryBox'), tot=box&&box.querySelector('.order-summary-total');
+    if(giftDisc&&tot){ const row=document.createElement('div'); row.className='order-summary-row'; row.style.color='#8a5a00';
+      row.innerHTML=`<span>🎀 ${L3('کارت هدیه','Gift card','Ajándékkártya')} <span dir="ltr" style="font-size:11px">${escH(appliedGift.code)}</span></span><span>− ${giftDisc.toLocaleString()} ${T[currentLang].ft}</span>`; tot.before(row); } }catch(e){}
+  return r;
+};
+const _rpcGift=db.rpc.bind(db);
+db.rpc=function(fn,args){
+  if(fn==='place_order'&&args&&args.p){
+    if(appliedGift) args.p.gift_code=appliedGift.code;
+  }
+  return _rpcGift.apply(this,arguments);
+};
+const _submitGift=submitOrder;
+submitOrder=async function(){
+  const had=appliedGift;
+  const r=await _submitGift.apply(this,arguments);
+  try{
+    const ok=document.getElementById('orderSuccess');
+    if(had&&ok&&ok.style.display==='block'){
+      const ex=document.getElementById('successExtra');
+      const left=window.__lastGiftLeft;
+      if(ex) ex.insertAdjacentHTML('afterbegin',`<div style="background:#fff8e6;border:1.5px solid #c9933a;border-radius:10px;padding:10px;font-size:13px;margin-top:12px">🎀 ${L3('از کارت هدیه کم شد','Paid with gift card','Ajándékkártyával fizetve')}: <b dir="ltr">${Number(window.__lastGiftUsed||0).toLocaleString('en-US')} Ft</b>${left!=null?'<br>'+L3('مانده روی کارت','Left on the card','Maradék a kártyán')+': <b dir="ltr">'+Number(left).toLocaleString('en-US')+' Ft</b>':''}</div>`);
+      appliedGift=null; const i=document.getElementById('gcCode'); if(i) i.value='';
+      try{ if(!(Number(left)>0)) localStorage.removeItem('aradi_gift'); }catch(e){}
+      gcShowApplied();
+    } else if(had&&!appliedGift){ /* error cleared it */ }
+  }catch(e){}
+  return r;
+};
+// remember what the server took, and handle gift errors
+const _rpcGift2=db.rpc;
+db.rpc=async function(fn,args){
+  const res=await _rpcGift2.apply(this,arguments);
+  if(fn==='place_order'){
+    if(res&&res.data){ window.__lastGiftUsed=res.data.gift_used; window.__lastGiftLeft=res.data.gift_left; }
+    if(res&&res.error&&/GIFT_/.test(String(res.error.message||''))){ appliedGift=null; const r=document.getElementById('gcResult'); if(r) r.innerHTML='<span style="color:var(--red)">❌ '+(rpcErrText(res.error)||'')+'</span>'; setTimeout(()=>{ try{ gkLbl(); }catch(e){} },0); }
+  }
+  return res;
+};
+(function(){ // header button + ?gift=CODE
+  const inv=document.getElementById('inviteBtn');
+  if(inv&&!document.getElementById('giftBtn')){ const b=document.createElement('button'); b.id='giftBtn'; b.setAttribute('onclick',"openGift('buy')");
+    b.style.cssText='background:#c9933a;border:none;color:#fff;padding:7px 12px;border-radius:20px;cursor:pointer;font-size:12px;font-weight:700'; b.innerHTML='🎀 <span id="giftBtnText"></span>'; inv.after(b); }
+  gkLbl();
+  const _sl=window.setLang; if(typeof _sl==='function') window.setLang=function(){ const r=_sl.apply(this,arguments); try{ gkLbl(); gcShowApplied(); if(document.getElementById('giftModal').classList.contains('open')&&GK.tab==='buy') gkTab('buy'); }catch(e){} return r; };
+  try{ const g=new URLSearchParams(location.search).get('gift'); if(g) setTimeout(()=>openGift('bal',gkCodeFrom(g)||g),500); }catch(e){}
+})();
+</script>
+
 </body>
 </html>
