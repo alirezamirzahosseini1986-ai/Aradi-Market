@@ -5276,5 +5276,89 @@ db.rpc=async function(fn,args){
 })();
 </script>
 
+<!-- ===== v17: category medallions (icon grid) ===== -->
+<style>
+#catGridWrap{margin:4px 0 18px}
+#catGridWrap .cg-head{display:flex;align-items:center;gap:10px;margin:2px 2px 12px}
+#catGridWrap .cg-head h2{font-size:17px;color:var(--green-d);margin:0;font-weight:800}
+#catGridWrap .cg-head:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--gold),transparent)}
+[dir=rtl] #catGridWrap .cg-head:after{background:linear-gradient(270deg,var(--gold),transparent)}
+.cg-grid{display:grid;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:23%;gap:12px 8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 8px 8px;scrollbar-width:none;margin:0 -8px}
+.cg-grid::-webkit-scrollbar{display:none}
+.cg-grid .cg-tile{scroll-snap-align:start}
+.cg-more{font-size:11px;color:var(--gray);font-weight:600;order:2}
+#catGridWrap .cg-head:after{order:1}
+@media(min-width:560px){.cg-grid{grid-template-rows:none;grid-auto-flow:row;grid-template-columns:repeat(6,1fr);overflow:visible}.cg-more{display:none}}
+@media(min-width:900px){.cg-grid{grid-template-columns:repeat(9,1fr);gap:18px 12px}}
+.cg-tile{background:none;border:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;font-family:inherit;-webkit-tap-highlight-color:transparent}
+.cg-ic{position:relative;width:100%;max-width:96px;aspect-ratio:1;border-radius:50%;transition:transform .18s,box-shadow .18s;box-shadow:0 4px 12px rgba(15,40,90,.18)}
+.cg-ic img{width:100%;height:100%;display:block;border-radius:50%}
+.cg-tile:hover .cg-ic{transform:translateY(-3px);box-shadow:0 8px 18px rgba(15,40,90,.26)}
+.cg-tile:active .cg-ic{transform:scale(.95)}
+.cg-tile.on .cg-ic{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--gold),0 8px 18px rgba(15,40,90,.25)}
+.cg-n{position:absolute;bottom:-2px;inset-inline-end:-2px;background:var(--green);color:#fff;font-size:10.5px;font-weight:800;border-radius:10px;padding:1px 6px;border:2px solid #fff;direction:ltr}
+.cg-tile.sale .cg-n{background:var(--red)}
+.cg-lb{font-size:12px;font-weight:700;color:#333;line-height:1.3;text-align:center;max-width:100px;min-height:2.6em}
+.cg-tile.on .cg-lb{color:var(--green-d)}
+#cgResult{display:flex;align-items:center;gap:10px;margin:0 2px 14px;scroll-margin-top:120px}
+#cgResult img{width:34px;height:34px;border-radius:50%}
+#cgResult b{font-size:16px;color:var(--green-d)}
+#cgResult small{color:var(--gray);font-size:12px}
+#cgResult button{margin-inline-start:auto;background:var(--gold-l);color:#7a5418;border:1px solid var(--gold);border-radius:16px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.cat-btn .cb-ic{width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-inline-end:5px;margin-top:-2px}
+.cat-btn{display:inline-flex;align-items:center}
+</style>
+<script>
+(function(){
+  const ICON_BASE='/img/cats/';
+  const ic=id=>ICON_BASE+id+'.webp';
+  const plain=s=>String(s||'').replace(/^[^\p{L}\p{N}]+/u,'').trim();
+  const allLbl=()=>L3('همهٔ محصولات','All products','Összes termék');
+  const lbl=id=>id==='all'?allLbl():plain(T[currentLang].cats[id]);
+  function priced(){ return products.filter(p=>p.price!==null&&p.price!==undefined); }
+  function count(id){ const ps=priced();
+    if(id==='all') return ps.length;
+    if(id==='sale') return ps.filter(isSpecialOffer).length;
+    return ps.filter(p=>p._cats&&p._cats.includes(id)).length; }
+  function visibleCats(){ const sale=hasSpecialOffers();
+    return CATS.filter(c=>c.id==='sale'?sale:(c.id==='all'||count(c.id)>0)); }
+
+  // big medallion grid + result header, placed above the product list
+  function ensureWrap(){
+    let w=document.getElementById('catGridWrap');
+    if(!w){ const sec=document.getElementById('productsSection'); if(!sec) return null;
+      w=document.createElement('section'); w.id='catGridWrap'; sec.parentNode.insertBefore(w,sec);
+      const r=document.createElement('div'); r.id='cgResult'; sec.parentNode.insertBefore(r,sec); }
+    return w;
+  }
+  window.renderCatGrid=function(){
+    const w=ensureWrap(); if(!w) return;
+    w.innerHTML=`<div class="cg-head"><h2>${L3('دسته‌بندی‌ها','Categories','Kategóriák')}</h2><span class="cg-more">${L3('بکشید ⟵ برای بقیه','swipe for more ⟶','húzza a többiért ⟶')}</span></div>
+      <div class="cg-grid">${visibleCats().map(c=>`<button class="cg-tile ${c.id==='sale'?'sale':''} ${currentCat===c.id?'on':''}" onclick="cgPick('${c.id}')" aria-label="${escAttr(lbl(c.id))}">
+        <span class="cg-ic"><img src="${ic(c.id)}" alt="" loading="lazy" width="96" height="96"><span class="cg-n">${count(c.id)}</span></span>
+        <span class="cg-lb">${lbl(c.id)}</span></button>`).join('')}</div>`;
+    const r=document.getElementById('cgResult');
+    if(r) r.innerHTML=`<img src="${ic(currentCat)}" alt=""><div><b>${lbl(currentCat)}</b> <small>· ${count(currentCat)} ${L3('محصول','products','termék')}</small></div>`
+      +(currentCat!=='all'?`<button onclick="cgPick('all')">${L3('نمایش همه','Show all','Mind')} ✕</button>`:'');
+  };
+  function escAttr(s){ return String(s).replace(/[&"<>]/g,m=>({'&':'&amp;','"':'&quot;','<':'&lt;','>':'&gt;'}[m])); }
+  window.cgPick=function(id){
+    currentCat=id; renderProducts();
+    const r=document.getElementById('cgResult'); if(r) r.scrollIntoView({behavior:'smooth',block:'start'});
+  };
+
+  // small sticky row: same categories with mini medallions
+  buildCats=function(){
+    const t=T[currentLang]; const scroll=document.getElementById('catsScroll'); if(!scroll) return;
+    scroll.innerHTML=visibleCats().map(cat=>{ const active=currentCat===cat.id;
+      const style=cat.id==='sale'?(active?'style="background:var(--red);color:white"':'style="background:var(--red-l);color:var(--red)"'):'';
+      return `<button class="cat-btn ${active?'active':''}" ${style} onclick="cgPick('${cat.id}')"><img class="cb-ic" src="${ic(cat.id)}" alt="">${cat.id==='all'?t.cats.all:plain(t.cats[cat.id])}</button>`; }).join('');
+  };
+  const _rp=renderProducts;
+  renderProducts=function(){ const r=_rp.apply(this,arguments); try{ renderCatGrid(); }catch(e){} return r; };
+  filterCat=function(cat){ cgPick(cat); };
+  try{ if(products&&products.length) renderProducts(); }catch(e){}
+})();
+</script>
 </body>
 </html>
