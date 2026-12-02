@@ -2099,7 +2099,7 @@ function renderReports(){
       const r=full?i.qty:(i.refunded_qty||0), t=i.name+'×'+i.qty;
       return r>0?`<span style="color:#e53935">${t} (↩${r})</span>`:t;
     }).join('، ');
-    const pay=(s.payment_method?' · '+({cash:'💵 نقدی',card:'💳 کارت',revolut:'📱 Revolut',wise:'🌍 Wise'}[s.payment_method]||escP(s.payment_method)):'')+(s.note?' · '+escP(s.note):'');
+    const pay=(s.payment_method?' · '+({cash:'💵 نقدی',card:'💳 کارت',revolut:'📱 Revolut',wise:'🌍 Wise',gift:'🎁 کارت هدیه','gift+cash':'🎁 کارت هدیه + 💵 نقدی','gift+card':'🎁 کارت هدیه + 💳 کارت','gift+revolut':'🎁 کارت هدیه + Revolut','gift+wise':'🎁 کارت هدیه + Wise'}[s.payment_method]||escP(s.payment_method)):'')+(s.note?' · '+escP(s.note):'');
     const tag=full?' · <span style="color:#e53935;font-size:10px">↩ کامل مرجوع شده</span>'
       :part?` · <span style="color:#e53935;font-size:10px">↩ بخشی مرجوع شده (${back.toLocaleString()} Ft)</span>`:'';
     const amt=full?`<div class="sale-amt" style="text-decoration:line-through;color:#bbb">${(s.total||0).toLocaleString()} Ft</div>`
@@ -4467,6 +4467,76 @@ showPage=function(name,el){ const r=_showPageV16.apply(this,arguments); if(name=
   const _ins=insertTolerant;
   insertTolerant=function(table,row){ if(table==='sales'&&window._saleNote&&row&&!Array.isArray(row)) row.note=(row.note?row.note+' | ':'')+window._saleNote; return _ins.apply(this,arguments); };
 })();
+</script>
+
+<!-- ===== v17: voice choices with photos + report by payment method ===== -->
+<style>
+.vc-grid{display:grid;gap:14px;margin:14px 0 10px}
+.vc-card{position:relative;cursor:pointer;border:4px solid #e3d6bf;border-radius:20px;background:#fff;overflow:hidden;display:flex;flex-direction:column;text-align:center;transition:transform .1s}
+.vc-card:active{transform:scale(.98)}
+.vc-img{background:#f7f4ee;display:flex;align-items:center;justify-content:center}
+.vc-img img{width:100%;height:100%;object-fit:contain}
+.vc-img .ph{font-size:70px;opacity:.35}
+.vc-num{position:absolute;top:8px;right:8px;background:#0f5c36;color:#fff;border-radius:14px;font-weight:900;min-width:1.5em;padding:0 8px;line-height:1.35;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.vc-name{font-weight:800;line-height:1.3;padding:8px 10px 2px;color:#111}
+.vc-price{color:#777;font-weight:700;direction:ltr;padding-bottom:10px}
+.pm-chip{border:2px solid var(--border);background:#fff;border-radius:12px;padding:8px 12px;cursor:pointer;text-align:center;min-width:110px}
+.pm-chip b{display:block;font-size:16px;direction:ltr;color:var(--green)}
+.pm-chip small{color:var(--gray);font-size:11px}
+.pm-chip.on{border-color:var(--green);background:var(--green-l)}
+</style>
+<script>
+// ---------- 1) voice: "which one?" with big product photos ----------
+function vImg(p){ if(!p) return ''; if(p.image_url) return p.image_url;
+  const q=products.find(x=>String(x.id)===String(p.product_id??p.id)); return q&&q.image_url||''; }
+voiceAsk=function(){
+  const c=_vChoice; vBeep();
+  const n=c.list.length, cols=n<=2?n:n<=4?2:n<=6?3:4;
+  const imgH=n<=2?300:n<=4?230:n<=6?190:150, fs=n<=4?34:n<=6?28:24;
+  const card=document.getElementById('voiceCard'); if(card) card.style.maxWidth=(cols>=3?'1250px':'1000px');
+  const opts=c.list.map((p,i)=>{ const im=vImg(p);
+    return `<div class="vc-card" onclick="voiceChoose(${i})">
+      <div class="vc-img" style="height:${imgH}px">${im?`<img src="${escP(im)}" alt="">`:'<span class="ph">🛍️</span>'}</div>
+      <span class="vc-num" style="font-size:${fs+8}px">${i+1}</span>
+      <div class="vc-name" style="font-size:${fs}px">${escP(p.name)}</div>
+      ${p.price!=null?`<div class="vc-price" style="font-size:${Math.round(fs*.7)}px">${Number(p.price).toLocaleString()} Ft</div>`:''}
+    </div>`; }).join('');
+  voiceShow(`<div style="font-size:34px;color:#b26a00;font-weight:800">کدام؟ «${escP(c.phrase)}» × ${c.qty}</div>
+    <div class="vc-grid" style="grid-template-columns:repeat(${cols},1fr)">${opts}</div>
+    <div style="font-size:18px;color:#777">شماره را بگویید (یک، دو، …)، یا اسم دقیق‌تر (مثلاً برند یا اندازه)، یا روی عکس بزنید — «حذف» برای انصراف</div>`,'#c9933a',true);
+  vSay('کدام '+c.phrase+'؟ '+(n<=4?c.list.map((p,i)=>vQtyWord(i+1)+': '+p.name).join('، '):'شماره را بگویید'));
+};
+const _voiceHideV17=voiceHide;
+voiceHide=function(){ const c=document.getElementById('voiceCard'); if(c) c.style.maxWidth='900px'; return _voiceHideV17.apply(this,arguments); };
+
+// ---------- 2) reports: totals per payment method + filter ----------
+const PM_LABEL={all:'همه',cash:'💵 نقدی',card:'💳 کارت',revolut:'📱 Revolut',wise:'🌍 Wise',gift:'🎁 کارت هدیه',other:'سایر'};
+let rPay='all';
+function pmKey(s){ const m=String(s.payment_method||'cash');
+  if(/^gift/.test(m)) return 'gift';
+  return ['cash','card','revolut','wise'].includes(m)?m:'other'; }
+(function(){ const row=document.querySelector('#page-reports .stats-row'); if(!row||document.getElementById('rPayBox')) return;
+  const box=document.createElement('div'); box.className='card'; box.id='rPayBox'; box.style.marginBottom='14px';
+  box.innerHTML='<div class="card-title">💳 فروش به تفکیک روش پرداخت <span style="font-size:11px;color:var(--gray);font-weight:400">(روی هر کدام بزنید تا فقط همان نمایش داده شود)</span></div><div id="rPayChips" style="display:flex;gap:8px;flex-wrap:wrap"></div><div id="rPayNote" style="font-size:11px;color:var(--gray);margin-top:8px"></div>';
+  row.after(box); })();
+function rSetPay(k){ rPay=k; renderReports(); }
+const _renderReportsV17=renderReports;
+renderReports=function(){
+  const all=sales;
+  const {from,to}=getPeriodRange();
+  const inRange=all.filter(s=>{ const d=new Date(s.time); return d>=from&&d<=to&&!isFullyRefunded(s); });
+  const sum={all:{t:0,n:0}}; Object.keys(PM_LABEL).forEach(k=>sum[k]=sum[k]||{t:0,n:0});
+  inRange.forEach(s=>{ const k=pmKey(s), v=saleNet(s); sum[k].t+=v; sum[k].n++; sum.all.t+=v; sum.all.n++; });
+  let r;
+  if(rPay!=='all'){ sales=all.filter(s=>pmKey(s)===rPay); try{ r=_renderReportsV17.apply(this,arguments); } finally { sales=all; } }
+  else r=_renderReportsV17.apply(this,arguments);
+  const ch=document.getElementById('rPayChips');
+  if(ch) ch.innerHTML=Object.keys(PM_LABEL).filter(k=>k==='all'||sum[k].n>0||k===rPay||['cash','card','revolut','wise'].includes(k)).map(k=>
+    `<div class="pm-chip ${rPay===k?'on':''}" onclick="rSetPay('${k}')"><div style="font-weight:700;font-size:13px">${PM_LABEL[k]}</div><b>${Math.round(sum[k].t).toLocaleString()} Ft</b><small>${sum[k].n} فروش</small></div>`).join('');
+  const note=document.getElementById('rPayNote');
+  if(note) note.textContent=rPay==='all'?'جمع بالا = همهٔ روش‌ها.':'فیلتر فعال: فقط «'+PM_LABEL[rPay].replace(/^\S+\s/,'')+'» — جمع، تعداد، پرفروش‌ها و لیست فروش‌ها فقط برای همین روش است.'+(rPay==='gift'?' (فروش‌های «کارت هدیه + نقدی/کارت» هم اینجا حساب می‌شوند.)':'');
+  return r;
+};
 </script>
 
 </body>
