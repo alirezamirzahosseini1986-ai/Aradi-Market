@@ -5221,5 +5221,60 @@ db.rpc=async function(fn,args){
 })();
 </script>
 
+<!-- ===== v17: clearer «Log in» for club members ===== -->
+<style>
+#acctBtn .ac-li{display:inline-block;background:var(--green);color:#fff;border-radius:12px;padding:1px 8px;margin-inline-start:6px;font-size:11px}
+.ac-hint{display:flex;align-items:center;gap:10px;background:var(--green-l);border:1.5px solid var(--green);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:12.5px;line-height:1.55;color:#0f5c35}
+.ac-hint b{display:block;font-size:13.5px}
+.ac-hint button{margin-inline-start:auto;background:var(--green);color:#fff;border:none;border-radius:9px;padding:8px 12px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap}
+.ac-hint .x{background:none;color:#0f5c35;padding:4px 6px;margin-inline-start:0;font-size:16px}
+#acHomeHint{margin:12px auto 0;max-width:1200px;padding:0 12px}
+</style>
+<script>
+(function(){
+  const LI=()=>L3('ورود','Log in','Belépés');
+  acHeader=function(){
+    const b=document.getElementById('acctBtn'); if(!b) return;
+    if(AC.me) b.textContent='👤 '+(AC.me.first_name||L3('آرادی من','My ARÁDI','Az én ARÁDI-m'));
+    else b.innerHTML='👤 '+L3('آرادی من','My ARÁDI','Az én ARÁDI-m')+'<span class="ac-li">'+LI()+(currentLang==='fa'?' · Log in':'')+'</span>';
+    const ly=document.getElementById('loyaltyJoinBtn'); if(ly) ly.style.display=(AC.me&&AC.me.is_member)?'none':'';
+    acHints();
+  };
+  const st=()=>{ try{ return localStorage; }catch(e){ return null; } };
+  function hintHtml(where){
+    return `<div style="font-size:22px">⭐</div><div><b>${L3('عضو باشگاه آرادی هستید؟','Are you an ARÁDI club member?','ARÁDI klubtag?')}</b>${where==='order'
+      ?L3('اول وارد شوید تا امتیاز این خرید به حساب خودتان برود و اطلاعاتتان خودکار پر شود.','Log in first so this order earns points on your account and your details fill in by themselves.','Lépjen be, hogy ez a vásárlás pontot érjen a fiókjában, és adatai automatikusan kitöltődjenek.')
+      :L3('وارد شوید تا امتیازها، کیف پول و سفارش‌های قبلی‌تان را ببینید.','Log in to see your points, wallet and past orders.','Lépjen be pontjai, pénztárcája és korábbi rendelései megtekintéséhez.')}</div>
+      <button onclick="window._acFromOrder=${where==='order'};acOpen()">${LI()}</button>${where==='home'?`<button class="x" onclick="try{localStorage.setItem('aradi_hint_off',Date.now())}catch(e){};acHints()">✕</button>`:''}`;
+  }
+  window.acHints=function(){
+    const form=document.getElementById('orderForm');
+    if(form){ let h=document.getElementById('acOrderHint');
+      if(!h){ h=document.createElement('div'); h.id='acOrderHint'; h.className='ac-hint'; form.insertBefore(h,form.firstChild); }
+      h.style.display=AC.me?'none':'flex'; if(!AC.me) h.innerHTML=hintHtml('order'); }
+    let hh=document.getElementById('acHomeHint');
+    const s=st(); const ordered=s&&s.getItem('aradi_ordered'); const off=s&&Number(s.getItem('aradi_hint_off')||0);
+    const show=!AC.me&&!AC.token&&ordered&&(Date.now()-off>7*864e5);
+    if(show&&!hh){ const anchor=document.querySelector('.cats-wrap'); if(anchor){ hh=document.createElement('div'); hh.id='acHomeHint'; anchor.parentNode.insertBefore(hh,anchor); } }
+    if(hh){ hh.style.display=show?'block':'none'; if(show) hh.innerHTML='<div class="ac-hint">'+hintHtml('home')+'</div>'; }
+  };
+  // after logging in from the order form: fill the form and close the account window
+  const _refresh=acRefresh;
+  acRefresh=async function(){ const r=await _refresh.apply(this,arguments);
+    try{ if(AC.me&&document.getElementById('orderModal').classList.contains('open')){
+      const set=(id,v)=>{ const e=document.getElementById(id); if(e&&!e.value&&v) e.value=v; };
+      set('oName',AC.me.name); set('oPhone',AC.me.phone); set('oAddress',AC.me.address);
+      if(!memberInfo||!memberInfo.session){ memberInfo=acMemberInfo(); if(memberInfo){ usePoints=memberInfo.usable; useWallet=memberInfo.wallet>0; } renderPointsBox(); updateOrderSummary(); }
+      if(window._acFromOrder){ window._acFromOrder=false; acClose(); }
+    } }catch(e){}
+    acHints(); return r; };
+  const _oom=openOrderModal; openOrderModal=function(){ const r=_oom.apply(this,arguments); acHints(); return r; };
+  const _sub=submitOrder; submitOrder=async function(){ const r=await _sub.apply(this,arguments);
+    try{ if(document.getElementById('orderSuccess').style.display==='block'&&!AC.me){ const s=st(); s&&s.setItem('aradi_ordered','1'); } }catch(e){} return r; };
+  const _sl=setLang; setLang=function(){ const r=_sl.apply(this,arguments); try{ acHeader(); }catch(e){} return r; };
+  acHeader();
+})();
+</script>
+
 </body>
 </html>
