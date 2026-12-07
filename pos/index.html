@@ -4471,7 +4471,12 @@ showPage=function(name,el){ const r=_showPageV16.apply(this,arguments); if(name=
 
 <!-- ===== v17: voice choices with photos + report by payment method ===== -->
 <style>
-.vc-grid{display:grid;gap:14px;margin:14px 0 10px}
+.vc-grid{display:grid;gap:12px;margin:12px 0 10px}
+#voiceCard.vc-mode{max-height:calc(100vh - 40px);display:flex;flex-direction:column;overflow:hidden;padding:18px 22px !important}
+#voiceCard.vc-mode .vc-grid{flex:1 1 auto;min-height:0;grid-auto-rows:max-content;overflow-y:auto;overscroll-behavior:contain;padding:4px 6px 4px 2px;align-content:start}
+#voiceCard.vc-mode .vc-head,#voiceCard.vc-mode .vc-foot{flex:0 0 auto}
+.vc-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+
 .vc-card{position:relative;cursor:pointer;border:4px solid #e3d6bf;border-radius:20px;background:#fff;overflow:hidden;display:flex;flex-direction:column;text-align:center;transition:transform .1s}
 .vc-card:active{transform:scale(.98)}
 .vc-img{background:#f7f4ee;display:flex;align-items:center;justify-content:center}
@@ -4491,23 +4496,33 @@ function vImg(p){ if(!p) return ''; if(p.image_url) return p.image_url;
   const q=products.find(x=>String(x.id)===String(p.product_id??p.id)); return q&&q.image_url||''; }
 voiceAsk=function(){
   const c=_vChoice; vBeep();
-  const n=c.list.length, cols=n<=2?n:n<=4?2:n<=6?3:4;
-  const imgH=n<=2?300:n<=4?230:n<=6?190:150, fs=n<=4?34:n<=6?28:24;
-  const card=document.getElementById('voiceCard'); if(card) card.style.maxWidth=(cols>=3?'1250px':'1000px');
+  const n=c.list.length, W=window.innerWidth, H=window.innerHeight;
+  // columns: as many as fit nicely in the width (cards at least ~210px)
+  const maxCols=Math.max(1,Math.min(5,Math.floor((Math.min(W-40,1400)-60)/210)));
+  const cols=Math.min(maxCols, n<=2?n:n<=4?2:n<=6?3:n<=8?4:5);
+  const rows=Math.ceil(n/cols);
+  const fs=n<=2?30:n<=4?26:n<=6?22:20;
+  // height left for the cards (screen − header − hint − padding), shared by the rows
+  const free=H-40-56-fs*1.6-46-40;
+  const textH=fs*2.7+fs*.8+22;                       // name (2 lines) + price
+  const imgH=Math.max(90,Math.min(n<=2?300:230,Math.floor((free-(rows-1)*12)/rows-textH)));
   const opts=c.list.map((p,i)=>{ const im=vImg(p);
     return `<div class="vc-card" onclick="voiceChoose(${i})">
       <div class="vc-img" style="height:${imgH}px">${im?`<img src="${escP(im)}" alt="">`:'<span class="ph">🛍️</span>'}</div>
       <span class="vc-num" style="font-size:${fs+8}px">${i+1}</span>
       <div class="vc-name" style="font-size:${fs}px">${escP(p.name)}</div>
-      ${p.price!=null?`<div class="vc-price" style="font-size:${Math.round(fs*.7)}px">${Number(p.price).toLocaleString()} Ft</div>`:''}
+      ${p.price!=null?`<div class="vc-price" style="font-size:${Math.round(fs*.8)}px">${Number(p.price).toLocaleString()} Ft</div>`:''}
     </div>`; }).join('');
-  voiceShow(`<div style="font-size:34px;color:#b26a00;font-weight:800">کدام؟ «${escP(c.phrase)}» × ${c.qty}</div>
-    <div class="vc-grid" style="grid-template-columns:repeat(${cols},1fr)">${opts}</div>
-    <div style="font-size:18px;color:#777">شماره را بگویید (یک، دو، …)، یا اسم دقیق‌تر (مثلاً برند یا اندازه)، یا روی عکس بزنید — «حذف» برای انصراف</div>`,'#c9933a',true);
+  voiceShow(`<div class="vc-head" style="font-size:${Math.min(34,fs+6)}px;color:#b26a00;font-weight:800">کدام؟ «${escP(c.phrase)}» × ${c.qty}</div>
+    <div class="vc-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${opts}</div>
+    <div class="vc-foot" style="font-size:16px;color:#777">شماره را بگویید (یک، دو، …)، یا اسم دقیق‌تر (مثلاً برند یا اندازه)، یا روی عکس بزنید — «حذف» برای انصراف</div>`,'#c9933a',true);
+  const card=document.getElementById('voiceCard'); if(card){ card.classList.add('vc-mode'); card.style.maxWidth=(cols>=3?Math.min(W-40,1400)+'px':'1000px'); }
   vSay('کدام '+c.phrase+'؟ '+(n<=4?c.list.map((p,i)=>vQtyWord(i+1)+': '+p.name).join('، '):'شماره را بگویید'));
 };
+const _voiceShowV17=voiceShow;
+voiceShow=function(){ const c=document.getElementById('voiceCard'); if(c){ c.classList.remove('vc-mode'); c.style.maxWidth='900px'; } return _voiceShowV17.apply(this,arguments); };
 const _voiceHideV17=voiceHide;
-voiceHide=function(){ const c=document.getElementById('voiceCard'); if(c) c.style.maxWidth='900px'; return _voiceHideV17.apply(this,arguments); };
+voiceHide=function(){ const c=document.getElementById('voiceCard'); if(c){ c.style.maxWidth='900px'; c.classList.remove('vc-mode'); } return _voiceHideV17.apply(this,arguments); };
 
 // ---------- 2) reports: totals per payment method + filter ----------
 const PM_LABEL={all:'همه',cash:'💵 نقدی',card:'💳 کارت',revolut:'📱 Revolut',wise:'🌍 Wise',gift:'🎁 کارت هدیه',other:'سایر'};
