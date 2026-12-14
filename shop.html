@@ -5574,5 +5574,97 @@ db.rpc=async function(fn,args){
   CP.refresh(800);
 })();
 </script>
+<!-- ===== v20: connect Telegram right after joining the club ===== -->
+<style>
+.tgstep{background:linear-gradient(135deg,#e8f4fb,#f3fbff);border:2px solid #229ED9;border-radius:14px;padding:14px;margin:4px 0 12px;text-align:center}
+.tgstep h4{margin:0 0 4px;font-size:16px;color:#0b6aa2}
+.tgstep p{margin:0 0 10px;font-size:12.5px;color:#345;line-height:1.6}
+.tgstep a.go{display:block;background:#229ED9;color:#fff;text-decoration:none;padding:14px;border-radius:12px;font-size:16px;font-weight:800;animation:tgpulse 1.6s infinite}
+@keyframes tgpulse{0%,100%{box-shadow:0 0 0 0 rgba(34,158,217,.45)}50%{box-shadow:0 0 0 8px rgba(34,158,217,0)}}
+.tgstep ol{text-align:start;font-size:12.5px;color:#345;margin:10px 0 0;padding-inline-start:20px;line-height:1.8}
+.tgstep .ok{display:none;background:var(--green-l);color:var(--green);border-radius:10px;padding:8px;font-weight:700;font-size:13px;margin-top:10px}
+#tgRemind{max-width:1200px;margin:12px auto 0;padding:0 12px}
+#tgRemind .in{display:flex;align-items:center;gap:10px;background:#e8f4fb;border:1.5px solid #229ED9;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#0b4f78;line-height:1.5}
+#tgRemind .in a{margin-inline-start:auto;background:#229ED9;color:#fff;text-decoration:none;border-radius:9px;padding:8px 12px;font-weight:800;white-space:nowrap}
+#tgRemind .in button{background:none;border:none;color:#0b4f78;font-size:16px;cursor:pointer}
+</style>
+<script>
+(function(){
+  const st=()=>{ try { return localStorage; } catch(e){ return null; } };
+  let lastJoin=null;
+  // remember what join_club answered (it holds the personal Telegram link)
+  const _rpc=db.rpc.bind(db);
+  db.rpc=function(name,args){
+    const pr=_rpc(name,args);
+    if(name==='join_club') return Promise.resolve(pr).then(r=>{ lastJoin=r&&r.data||null; return r; });
+    return pr;
+  };
+  function stepHtml(link){
+    return `<div class="tgstep" id="tgStep">
+      <h4>📲 ${L3('قدم آخر: اتصال به تلگرام','Last step: connect Telegram','Utolsó lépés: Telegram összekapcsolása')}</h4>
+      <p>${L3('کد عضویت، امتیازهای هر خرید، هدیهٔ تولد و تخفیف‌های ویژهٔ اعضا فقط از راه تلگرام برایتان فرستاده می‌شود. فقط ۱۰ ثانیه طول می‌کشد.',
+             'Your member code, points after every order, birthday gift and member-only offers are sent to you on Telegram. It takes 10 seconds.',
+             'Tagsági kódját, a pontjait, a születésnapi ajándékot és a tagi ajánlatokat Telegramon küldjük. 10 másodperc az egész.')}</p>
+      <a class="go" href="${escH(link)}" target="_blank" rel="noopener" onclick="tgStepClicked()">📲 ${L3('اتصال به تلگرام','Connect Telegram','Telegram összekapcsolása')}</a>
+      <ol><li>${L3('دکمهٔ آبی بالا را بزنید','Tap the blue button','Koppintson a kék gombra')}</li>
+        <li>${L3('در تلگرام «Start» را بزنید','In Telegram, tap «Start»','A Telegramban koppintson a «Start»-ra')}</li>
+        <li>${L3('دکمهٔ «📱 ارسال شماره من» را بزنید — تمام!','Tap «📱 Share my number» — done!','Koppintson a «📱 Számom megosztása» gombra — kész!')}</li></ol>
+      <div class="ok" id="tgStepOk">✅ ${L3('عالی! اگر در تلگرام «تلگرام شما وصل شد» را دیدید، کار تمام است.','Great! When Telegram says «connected», you are done.','Remek! Ha a Telegram azt írja: «összekapcsolva», kész is.')}</div>
+      <div style="font-size:11px;color:#678;margin-top:8px">${L3('تلگرام ندارید؟ کد را از فروشگاه بپرسید: +36 70 594 5722','No Telegram? Ask us for your code: +36 70 594 5722','Nincs Telegramja? Kérdezze meg tőlünk: +36 70 594 5722')}</div></div>`;
+  }
+  window.tgStepClicked=function(){
+    const ok=document.getElementById('tgStepOk'); if(ok) ok.style.display='block';
+    const s=st(); if(s){ s.removeItem('aradi_tg_pending'); s.setItem('aradi_tg_clicked',Date.now()); }
+    tgRemind();
+  };
+  const _join=joinLoyaltyClub;
+  joinLoyaltyClub=async function(){
+    lastJoin=null;
+    const r=await _join.apply(this,arguments);
+    try {
+      const d=lastJoin, sv=document.getElementById('loyaltySuccessView');
+      if(!d||!sv||sv.style.display!=='block'||d.tg_linked) return r;
+      const box=document.getElementById('loyaltyTgBox');
+      // remove the old small Telegram button, put the big step at the top of the success view
+      box.querySelectorAll('a[href*="t.me"]').forEach(a=>a.remove());
+      let host=document.getElementById('tgStepHost');
+      if(!host){ host=document.createElement('div'); host.id='tgStepHost'; const msg=document.getElementById('loyaltySuccessMsg'); msg.parentNode.insertBefore(host,msg.nextSibling); }
+      if(d.tg_link){
+        host.innerHTML=stepHtml(d.tg_link);
+        const s=st(); if(s) s.setItem('aradi_tg_pending',JSON.stringify({link:d.tg_link,t:Date.now()}));
+      } else if(d.already){
+        // already a member but Telegram not connected: the «آرادی من» window gives a personal link
+        host.innerHTML=`<div class="tgstep"><h4>📲 ${L3('تلگرام شما هنوز وصل نیست','Your Telegram is not connected yet','Telegramja még nincs összekapcsolva')}</h4>
+          <p>${L3('برای گرفتن کد عضویت و امتیازها در تلگرام، از «آرادی من» وارد شوید؛ لینک اتصال همان‌جا نشان داده می‌شود.','To get your code and points on Telegram, open «My ARÁDI» — the connect link is shown there.','A kódhoz és pontokhoz Telegramon nyissa meg az «Az én ARÁDI-m» ablakot — ott találja a linket.')}</p>
+          <a class="go" href="javascript:void(0)" onclick="closeModal('loyaltyModal');acOpen()">👤 ${L3('آرادی من','My ARÁDI','Az én ARÁDI-m')}</a></div>`;
+      } else host.innerHTML='';
+      const done=document.getElementById('loyaltyDoneBtn');
+      if(done&&host.innerHTML){ done.textContent=L3('بعداً وصل می‌کنم','I will connect later','Később kapcsolom össze'); done.style.background='#9aa'; done.style.fontSize='12px'; }
+    } catch(e){}
+    return r;
+  };
+  // reset the success view the next time the form opens
+  const _olm=openLoyaltyModal;
+  openLoyaltyModal=function(){ const h=document.getElementById('tgStepHost'); if(h) h.innerHTML='';
+    const done=document.getElementById('loyaltyDoneBtn'); if(done){ done.style.background=''; done.style.fontSize=''; }
+    return _olm.apply(this,arguments); };
+
+  // reminder on the home page for members who closed the window without connecting
+  function tgRemind(){
+    const s=st(); let p=null; try { p=s&&JSON.parse(s.getItem('aradi_tg_pending')||'null'); } catch(e){}
+    let el=document.getElementById('tgRemind');
+    const off=s&&Number(s.getItem('aradi_tg_remind_off')||0);
+    const show=p&&p.link&&Date.now()-p.t<50*864e5&&Date.now()-off>2*864e5;
+    if(!show){ if(el) el.remove(); return; }
+    if(!el){ const anchor=document.querySelector('.cats-wrap'); if(!anchor) return; el=document.createElement('div'); el.id='tgRemind'; anchor.parentNode.insertBefore(el,anchor.nextSibling); }
+    el.innerHTML=`<div class="in"><div style="font-size:22px">📲</div><div><b>${L3('تلگرام باشگاه را وصل کنید','Connect your club Telegram','Kapcsolja össze klub-Telegramját')}</b><br>${L3('تا کد عضویت، امتیازها و هدیهٔ تولد به دستتان برسد.','to receive your member code, points and birthday gift.','hogy megkapja tagsági kódját, pontjait és születésnapi ajándékát.')}</div>
+      <a href="${escH(p.link)}" target="_blank" rel="noopener" onclick="tgStepClicked()">${L3('اتصال','Connect','Összekapcsolás')}</a>
+      <button onclick="try{localStorage.setItem('aradi_tg_remind_off',Date.now())}catch(e){};document.getElementById('tgRemind').remove()">✕</button></div>`;
+  }
+  window.tgRemind=tgRemind;
+  const _sl=setLang; setLang=function(){ const r=_sl.apply(this,arguments); try{ tgRemind(); }catch(e){} return r; };
+  setTimeout(tgRemind,1500);
+})();
+</script>
 </body>
 </html>
