@@ -5429,6 +5429,11 @@ db.rpc=async function(fn,args){
   if(['fa','en','hu'].includes(l)){
     try { if(typeof AS==='object'&&AS) AS.wLang=l; } catch(e){}
     try { setLang(l); } catch(e){}
+    // the page switches to Persian once after the products load: keep the language from the link instead
+    let keep=true; setTimeout(()=>{ keep=false; },20000);
+    const _sl=setLang;
+    setLang=function(x){ if(keep&&x==='fa'&&l!=='fa'){ keep=false; x=l; } return _sl.call(this,x); };
+    document.addEventListener('click',e=>{ if(e.target&&e.target.closest&&e.target.closest('.lang-btn')) keep=false; },true);
   }
   if(q.get('join')==='1'){
     // the first-visit welcome screen must not cover the club form
