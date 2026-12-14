@@ -5666,5 +5666,56 @@ db.rpc=async function(fn,args){
   setTimeout(tgRemind,1500);
 })();
 </script>
+<!-- ===== v20.2: ask again for the member gift before sending the order ===== -->
+<style>
+#cpAsk{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px}
+#cpAsk.open{display:flex}
+#cpAsk .bx{background:#fff;border-radius:18px;max-width:460px;width:100%;max-height:90vh;overflow:auto;padding:18px;border:3px solid var(--gold);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#cpAsk h3{margin:0 0 4px;color:#7a5418;font-size:18px;text-align:center}
+#cpAsk p{margin:0 0 12px;font-size:13px;color:#555;text-align:center;line-height:1.6}
+#cpAsk .skip{display:block;width:100%;background:none;border:none;color:var(--gray);text-decoration:underline;cursor:pointer;margin-top:12px;font-size:13px}
+#cpAsk .go{display:block;width:100%;background:var(--green);color:#fff;border:none;border-radius:12px;padding:13px;font-size:15px;font-weight:800;cursor:pointer;margin-top:12px}
+#cpAsk .go:disabled{opacity:.45;cursor:default}
+</style>
+<script>
+(function(){
+  if(typeof CP!=='object'||!CP) return;
+  let declined={}, pend=null, cur=null;
+  const box=document.createElement('div'); box.id='cpAsk'; document.body.appendChild(box);
+  const T3=(o,k)=>currentLang==='en'?(o[k+'_en']||o[k]):currentLang==='hu'?(o[k+'_hu']||o[k+'_en']||o[k]):o[k];
+  function need(){ return (CP.list||[]).filter(c=>c.status==='ok'&&!CP.pick[String(c.id)]&&!declined[String(c.id)]); }
+  function render(){
+    let c=cur&&(CP.list||[]).find(x=>String(x.id)===cur&&x.status==='ok');
+    if(!c){ const list=need(); if(!list.length){ close(true); return; } c=list[0]; cur=String(c.id); }
+    const cid=String(c.id);
+    const optText=o=>T3(o,'label')||o.items.map(i=>(i.qty>1?i.qty+'× ':'')+i.name).join(' + ');
+    const deal=o=>o.items.every(i=>Number(i.pct)>=100)?'🎁 '+L3('رایگان','Free','Ingyenes'):'−'+o.items[0].pct+'% '+L3('تخفیف','off','kedvezmény');
+    const img=o=>o.items.filter(i=>i.image_url).slice(0,2).map(i=>`<img src="${escH(i.image_url)}" alt="">`).join('')||'<span>🎁</span>';
+    box.innerHTML=`<div class="bx"><div style="font-size:40px;text-align:center">🎁</div>
+      <h3>${escH(T3(c,'title'))}</h3>
+      <p>${L3('شما عضو باشگاه هستید و یک هدیه همراه این سفارش می‌گیرید. لطفاً یکی را انتخاب کنید:','You are a club member and get a gift with this order. Please choose one:','Ön klubtag, és ajándékot kap ehhez a rendeléshez. Kérjük, válasszon egyet:')}</p>
+      <div class="cp-opts">${c.options.map(o=>`<div class="cp-opt ${CP.pick[cid]===o.id?'on':''}" onclick="CP.choose('${cid}','${escH(o.id)}');cpAskRender()">
+        <span class="ck">${CP.pick[cid]===o.id?'✓':''}</span><div class="im">${img(o)}</div><b>${escH(optText(o))}</b><small>${deal(o)}</small></div>`).join('')}</div>
+      <button class="go" ${CP.pick[cid]?'':'disabled'} onclick="cpAskNext()">✅ ${L3('ثبت سفارش با این هدیه','Place order with this gift','Rendelés ezzel az ajándékkal')}</button>
+      <button class="skip" onclick="cpAskSkip('${cid}')">${L3('هدیه نمی‌خواهم، بدون هدیه ثبت شود','No gift, place the order without it','Nem kérek ajándékot, rendelés nélküle')}</button></div>`;
+  }
+  function close(go){ box.classList.remove('open'); cur=null; const p=pend; pend=null; if(go&&p) p(); }
+  window.cpAskRender=function(){ render(); };
+  window.cpAskNext=function(){ cur=null; render(); };
+  window.cpAskSkip=function(cid){ declined[cid]=true; delete CP.pick[cid]; cur=null; render(); };
+  box.addEventListener('click',e=>{ if(e.target===box){ box.classList.remove('open'); cur=null; pend=null; } });
+  const _so=submitOrder;
+  submitOrder=async function(){
+    const self=this, args=arguments;
+    if(CP.ready&&!pend){ await new Promise(r=>{ CP.refresh(0); setTimeout(r,900); }); }
+    if(need().length&&!pend){
+      return new Promise(res=>{ pend=()=>res(_so.apply(self,args)); render(); box.classList.add('open'); });
+    }
+    return _so.apply(self,args);
+  };
+  // a new order starts fresh
+  const _oom=openOrderModal; openOrderModal=function(){ declined={}; return _oom.apply(this,arguments); };
+})();
+</script>
 </body>
 </html>
