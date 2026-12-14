@@ -4838,5 +4838,64 @@ renderCustomers=function(){ const r=_renderCustomersV20.apply(this,arguments); t
 const _showPageV20=window.showPage;
 window.showPage=function(name,el){ const r=_showPageV20(name,el); if(name==='crm') tgMailLoad(); return r; };
 </script>
+<!-- ===== v20.3: an online order with an unknown status still counts as «new» (badge, bell, list) ===== -->
+<script>
+(function(){
+  const KNOWN=['new','delivered','cancelled','archived'];
+  function norm(){
+    const odd=[];
+    (onlineOrders||[]).forEach(o=>{ if(o._rawStatus) return; const s=o.status==null?'':String(o.status).trim().toLowerCase();
+      if(s&&!KNOWN.includes(s)){ o._rawStatus=o.status; o.status='new'; odd.push(o.order_id); }
+      else if(s&&s!==o.status) o.status=s; });
+    return odd;
+  }
+  const _rl=reloadOnlineOrders;
+  reloadOnlineOrders=async function(){
+    const r=await _rl.apply(this,arguments);
+    norm();
+    const odd=(onlineOrders||[]).filter(o=>o._rawStatus&&o.status==='new').map(o=>o.order_id);
+    if(odd.length){
+      console.warn('Online orders with unknown status → shown as new:',odd);
+      const n=onlineOrders.filter(o=>(o.status||'new')==='new').length;
+      const b=document.getElementById('onlineBadge'); if(b){ b.style.display=n?'inline':'none'; b.textContent=n; }
+      try {
+        const first=!window.__rawKnown, fresh=odd.filter(id=>!window.__rawKnown||!window.__rawKnown.has(id));
+        window.__rawKnown=new Set([...(window.__rawKnown||[]),...odd]);
+        if(typeof _orderKnown!=='undefined') _orderKnown=new Set([...(_orderKnown||[]),...odd]);
+        if(fresh.length&&!first) ringOrderBell(false);
+        if(onlineTabOpen()) markOrdersSeen();
+      } catch(e){}
+    }
+    return r;
+  };
+  // show the stored status on such cards so it can be traced
+  const _ro=renderOnlineOrders;
+  renderOnlineOrders=function(){
+    norm();
+    const r=_ro.apply(this,arguments);
+    const el=document.getElementById('onlineList'), f=document.getElementById('onlineFilter')?.value||'new';
+    const list=(onlineOrders||[]).filter(o=>f==='all'||(o.status||'new')===f);
+    if(el) [...el.children].forEach((card,i)=>{ const o=list[i]; if(!o||!card.insertAdjacentHTML) return;
+      if(o._rawStatus&&!card.querySelector('.raw-st'))
+        card.insertAdjacentHTML('afterbegin',`<div class="raw-st" style="font-size:11px;color:#b26a00;margin-bottom:4px">⚠️ وضعیت ذخیره‌شده: ${escP(String(o._rawStatus))}</div>`);
+      if(o.status==='cancelled'&&!card.querySelector('.undo-cx')){
+        const safe=!o.discount_code&&!Number(o.points_used)&&!Number(o.wallet_used)&&!Number(o.gift_used)&&!o.sale_id;
+        card.insertAdjacentHTML('beforeend',`<div class="undo-cx" style="margin-top:8px;font-size:12px;color:#c0392b">❌ لغو شده${o.status_at?' در '+new Date(o.status_at).toLocaleString('fa-IR'):''}
+          ${safe?`<button class="btn btn-sm" style="margin-inline-start:8px;background:#fff4e0;color:#b26a00;border:1px solid #b26a00" onclick="undoCancelOrder('${escP(o.order_id)}')">↩️ برگرداندن به «جدید»</button>`:''}</div>`);
+      } });
+    return r;
+  };
+  window.undoCancelOrder=async function(id){
+    const o=(onlineOrders||[]).find(x=>x.order_id===id); if(!o) return;
+    if(!confirm('سفارش '+id+' از «لغو شد» به «جدید» برگردد تا دوباره به آن رسیدگی کنید؟')) return;
+    let r; try { r=await db.from('catalog_orders').update({status:'new',status_at:null}).eq('order_id',id).eq('status','cancelled').select('order_id'); } catch(e){ r={error:e}; }
+    if(r.error||!r.data||!r.data.length){ alert('❌ برنگشت: '+((r.error&&r.error.message)||'وضعیت سفارش عوض شده است')); return; }
+    showToast('↩️ سفارش '+id+' دوباره «جدید» شد','ok'); reloadOnlineOrders();
+  };
+  // the realtime listener can stop (laptop asleep, network): check the orders every 60 seconds too
+  setTimeout(()=>{ try { reloadOnlineOrders(); } catch(e){} },2500);
+  setInterval(()=>{ try { reloadOnlineOrders(); } catch(e){} },60000);
+})();
+</script>
 </body>
 </html>
