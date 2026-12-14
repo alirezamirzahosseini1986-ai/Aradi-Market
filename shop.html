@@ -5360,5 +5360,83 @@ db.rpc=async function(fn,args){
   try{ if(products&&products.length) renderProducts(); }catch(e){}
 })();
 </script>
+<!-- ===== v18: a time window closes 30 minutes before it starts ===== -->
+<script>
+(function(){
+  const CUTOFF_MIN=30;                       // delivery: last order 30 min before the window starts
+  function bpNow(){
+    const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Budapest',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date());
+    const g=t=>(p.find(x=>x.type===t)||{}).value||'0';
+    return {date:g('year')+'-'+g('month')+'-'+g('day'), mins:(+g('hour')%24)*60+(+g('minute'))};
+  }
+  function times(sl){ const h=[]; String(sl).replace(/(\d{1,2})(?::(\d{2}))?/g,(m,a,b)=>{ h.push((+a)*60+(+(b||0))); return m; }); return h; }
+  const startMin=sl=>{ const h=times(sl); return h.length?h[0]:0; };
+  const endMin=sl=>{ const h=times(sl); return h.length>1?h[1]:(h[0]||0)+60; };
+  // delivery window on a given day: open until 30 min before its start (only today is limited)
+  window.slotOpenDelivery=function(dateStr,sl){ const n=bpNow(); if(dateStr>n.date) return true; if(dateStr<n.date) return false; return startMin(sl)-CUTOFF_MIN>n.mins; };
+  // pick-up (today): open until 30 min before the window ends — same rule the assistant uses
+  window.slotOpenPickup=function(sl){ return asPickupLeft().includes(sl); };
+
+  const _gad=getAvailableDates;
+  getAvailableDates=function(){
+    return _gad.apply(this,arguments)
+      .map(d=>Object.assign({},d,{slots:(d.slots||[]).filter(sl=>slotOpenDelivery(d.dateStr,sl))}))
+      .filter(d=>d.slots.length>0);
+  };
+  function note(){
+    const c=document.getElementById('timeSlots'); if(!c) return;
+    let n=document.getElementById('slotCutNote');
+    if(!n){ n=document.createElement('div'); n.id='slotCutNote'; n.style.cssText='font-size:11px;color:var(--gray);margin-top:6px;line-height:1.5'; c.parentNode.insertBefore(n,c.nextSibling); }
+    n.textContent=selectedDelivery==='delivery'
+      ?L3('⏱️ هر بازهٔ ارسال تا ۳۰ دقیقه قبل از شروعش قابل انتخاب است.','⏱️ Each delivery window can be booked until 30 minutes before it starts.','⏱️ Minden szállítási idősáv a kezdete előtt 30 percig foglalható.')
+      :'';
+  }
+  const _bts=buildTimeSlots;
+  buildTimeSlots=function(slots){
+    let s=slots||[];
+    if(selectedDelivery==='delivery'&&selectedDate) s=s.filter(sl=>slotOpenDelivery(selectedDate,sl));
+    else if(selectedDelivery!=='delivery') s=s.filter(slotOpenPickup);
+    if(selectedSlot&&!s.includes(selectedSlot)) selectedSlot=null;
+    const r=_bts.call(this,s);
+    if(!s.length&&selectedDelivery!=='delivery'){ const c=document.getElementById('timeSlots');
+      if(c) c.innerHTML='<div style="color:var(--gray);font-size:12px;grid-column:1/-1;text-align:center">'+L3('برای امروز زمان تحویل از فروشگاه باقی نمانده — «ارسال به درب منزل» را انتخاب کنید یا با فروشگاه تماس بگیرید.','No pick-up time is left today — choose home delivery or call the shop.','Ma már nincs átvételi időpont — válassza a házhozszállítást, vagy hívja a boltot.')+'</div>'; }
+    note(); return r;
+  };
+  // the page may stay open: check the chosen window again right before sending
+  const _so=submitOrder;
+  submitOrder=async function(){
+    if(selectedSlot){
+      const ok=selectedDelivery==='delivery'?(selectedDate&&slotOpenDelivery(selectedDate,selectedSlot)):slotOpenPickup(selectedSlot);
+      if(!ok){
+        alert(L3('زمان انتخاب‌شده دیگر قابل سفارش نیست (هر بازه تا ۳۰ دقیقه قبل از شروعش). لطفاً بازهٔ بعدی یا روز دیگری را انتخاب کنید.',
+                 'The chosen time can no longer be booked (each window closes 30 minutes before it starts). Please choose a later window or another day.',
+                 'A választott időpont már nem foglalható (az idősáv a kezdete előtt 30 perccel zárul). Kérjük, válasszon későbbi idősávot vagy másik napot.'));
+        selectedSlot=null;
+        if(selectedDelivery==='delivery'){ const d=getAvailableDates().find(x=>x.dateStr===selectedDate); if(!d) selectedDate=null; renderDatePicker(); buildTimeSlots(d?d.slots:[]); }
+        else buildTimeSlots(pickupSlots);
+        return;
+      }
+    }
+    return _so.apply(this,arguments);
+  };
+})();
+</script>
+<!-- ===== v18: ?lang=fa|en|hu opens the page in that language; ?join=1 goes straight to the club form ===== -->
+<script>
+(function(){
+  let q; try { q=new URLSearchParams(location.search); } catch(e){ return; }
+  const l=(q.get('lang')||'').toLowerCase();
+  if(['fa','en','hu'].includes(l)){
+    try { if(typeof AS==='object'&&AS) AS.wLang=l; } catch(e){}
+    try { setLang(l); } catch(e){}
+  }
+  if(q.get('join')==='1'){
+    // the first-visit welcome screen must not cover the club form
+    const hideWelcome=()=>{ const w=document.getElementById('asstWelcome');
+      if(w&&w.classList.contains('open')){ w.classList.remove('open'); document.documentElement.classList.remove('asst-open'); } };
+    hideWelcome(); setTimeout(hideWelcome,300); setTimeout(hideWelcome,900);
+  }
+})();
+</script>
 </body>
 </html>
