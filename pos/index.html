@@ -4554,5 +4554,247 @@ renderReports=function(){
 };
 </script>
 
+<!-- ===== v19: sales analysis by weekday / hour / year + member gift campaigns ===== -->
+<style>
+.an-btns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.an-btn{border:1.5px solid var(--border);background:#fff;border-radius:16px;padding:5px 11px;font-size:12px;cursor:pointer;font-weight:600}
+.an-btn.on{background:var(--green);color:#fff;border-color:var(--green)}
+.an-sec{margin-top:16px}
+.an-h{font-size:13px;font-weight:700;margin-bottom:8px;color:#333}
+.an-bars{display:flex;flex-direction:column;gap:5px}
+.an-row{display:grid;grid-template-columns:74px 1fr 150px;align-items:center;gap:8px;font-size:12px}
+.an-row .bar{height:20px;background:#eef2f0;border-radius:6px;overflow:hidden}
+.an-row .bar i{display:block;height:100%;background:var(--green-m);border-radius:6px}
+.an-row.best .bar i{background:#1a7a4a}.an-row.worst .bar i{background:#e57373}
+.an-row .v{direction:ltr;text-align:left;color:#555;white-space:nowrap}
+.an-cols{direction:ltr;display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--border);padding-top:16px}
+.an-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+.an-col i{display:block;width:100%;background:var(--green-m);border-radius:4px 4px 0 0;min-height:1px}
+.an-col.best i{background:#1a7a4a}
+.an-col b{position:absolute;top:-16px;font-size:9px;color:#555;direction:ltr;white-space:nowrap}
+.an-xl{display:flex;gap:3px;direction:ltr}.an-xl span{flex:1;text-align:center;font-size:10px;color:#777;direction:ltr}
+.an-heat{border-collapse:collapse;font-size:10px;direction:ltr;width:100%}
+.an-heat td,.an-heat th{border:1px solid #fff;text-align:center;padding:4px 0;min-width:22px}
+.an-heat th{color:#777;font-weight:600}
+.an-heat td.l{direction:rtl;text-align:right;padding:0 6px;color:#333;font-weight:600;white-space:nowrap}
+.an-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.an-tbl th,.an-tbl td{border-bottom:1px solid var(--border);padding:6px;text-align:center}
+.an-tbl td.n{direction:ltr}
+.an-note{font-size:11px;color:var(--gray);margin-top:6px;line-height:1.6}
+.an-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.an-kpi{background:#f8faf9;border:1px solid var(--border);border-radius:10px;padding:8px 10px}
+.an-kpi small{display:block;color:#777;font-size:11px}.an-kpi b{font-size:15px;direction:ltr;display:inline-block}
+/* campaigns */
+.mc-item{border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px}
+.mc-opt{border:1px dashed #cbb994;background:#fffaf0;border-radius:10px;padding:8px;margin-bottom:8px}
+.mc-it{display:grid;grid-template-columns:1fr 70px 120px 30px;gap:6px;margin-top:6px;align-items:center}
+</style>
+<script>
+// ======================= 1) SALES ANALYSIS =======================
+const AN={period:'30d', measure:'amount', src:'all', cache:{}, busy:false};
+const AN_WD=['دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه','یکشنبه'];   // Monday first
+const AN_MON=['ژانویه','فوریه','مارس','آوریل','مه','ژوئن','ژوئیه','اوت','سپتامبر','اکتبر','نوامبر','دسامبر'];
+function anWd(d){ return (d.getDay()+6)%7; }
+function anFmt(n){ return AN.measure==='amount'?Math.round(n).toLocaleString()+' Ft':(Math.round(n*10)/10).toLocaleString(); }
+function anRange(){
+  const now=new Date(), to=new Date(now); to.setHours(23,59,59,999);
+  let from;
+  if(AN.period==='30d'){ from=new Date(now); from.setDate(from.getDate()-29); }
+  else if(AN.period==='90d'){ from=new Date(now); from.setDate(from.getDate()-89); }
+  else if(AN.period==='season'){ const q=Math.floor(now.getMonth()/3)*3; from=new Date(now.getFullYear(),q,1); }
+  else if(AN.period==='year'){ from=new Date(now.getFullYear(),0,1); }
+  else if(AN.period==='12m'){ from=new Date(now); from.setFullYear(from.getFullYear()-1); from.setDate(from.getDate()+1); }
+  else if(AN.period==='all'){ from=null; }
+  else { const f=document.getElementById('anFrom').value, t=document.getElementById('anTo').value;
+    from=f?new Date(f+'T00:00:00'):null; if(t){ const x=new Date(t+'T23:59:59'); to.setTime(x.getTime()); } }
+  if(from) from.setHours(0,0,0,0);
+  return {from,to};
+}
+async function anFetch(from){
+  const key=from?from.toISOString().slice(0,10):'all';
+  const c=AN.cache[key]; if(c&&Date.now()-c.t<180000) return c.rows;
+  let rows=[], i=0;
+  for(;;){
+    let q=db.from('sales').select('id,time,total,items,refunded,source').order('time',{ascending:true}).range(i,i+999);
+    if(from) q=q.gte('time',from.toISOString());
+    const r=await q; if(r.error) throw r.error;
+    rows=rows.concat(r.data||[]); if(!r.data||r.data.length<1000) break; i+=1000; if(i>200000) break;
+  }
+  AN.cache[key]={t:Date.now(),rows}; return rows;
+}
+function anSet(k,v,btn){ AN[k]=v; if(btn){ btn.parentNode.querySelectorAll('.an-btn').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); }
+  document.getElementById('anCustom').style.display=AN.period==='custom'?'flex':'none'; anRender(); }
+function anVal(s){ return AN.measure==='amount'?saleNet(s):1; }
+function anKeep(s){ if(isFullyRefunded(s)) return false; if(AN.src==='online') return s.source==='online'; if(AN.src==='shop') return s.source!=='online'; return true; }
+async function anRender(){
+  const box=document.getElementById('anOut'); if(!box) return;
+  const {from,to}=anRange();
+  box.innerHTML='<div class="no-data">⏳ در حال خواندن فروش‌ها…</div>';
+  let rows; try { rows=await anFetch(from); } catch(e){ box.innerHTML='<div class="no-data">❌ خواندن فروش‌ها ممکن نشد</div>'; return; }
+  const list=rows.filter(s=>{ const d=new Date(s.time); return d<=to&&(!from||d>=from)&&anKeep(s); });
+  if(!list.length){ box.innerHTML='<div class="no-data">در این بازه فروشی نیست</div>'; return; }
+  const first=from||new Date(new Date(list[0].time).setHours(0,0,0,0));
+  const last=to>new Date()?new Date():to;
+  // how many of each weekday the range holds (so a month with 5 Mondays is fair)
+  const wdN=[0,0,0,0,0,0,0], days=new Set();
+  for(let d=new Date(first); d<=last; d.setDate(d.getDate()+1)) wdN[anWd(d)]++;
+  const wd=[0,0,0,0,0,0,0], hr=new Array(24).fill(0), heat=[...Array(7)].map(()=>new Array(24).fill(0));
+  let tot=0;
+  list.forEach(s=>{ const d=new Date(s.time), v=anVal(s), w=anWd(d), h=d.getHours(); wd[w]+=v; hr[h]+=v; heat[w][h]+=v; tot+=v; days.add(d.toDateString()); });
+  const avgWd=wd.map((v,i)=>wdN[i]?v/wdN[i]:0);
+  const open=avgWd.map((v,i)=>({v,i})).filter(x=>x.v>0);
+  const best=open.length?open.reduce((a,b)=>b.v>a.v?b:a).i:-1, worst=open.length>1?open.reduce((a,b)=>b.v<a.v?b:a).i:-1;
+  const mx=Math.max(...avgWd,1);
+  const nDays=Math.max(1,Math.round((last-first)/864e5)+1);
+  let h='';
+  h+=`<div class="an-kpis">
+    <div class="an-kpi"><small>${AN.measure==='amount'?'جمع فروش':'تعداد خرید'}</small><b>${anFmt(tot)}</b></div>
+    <div class="an-kpi"><small>میانگین هر روز (${nDays} روز)</small><b>${anFmt(tot/nDays)}</b></div>
+    <div class="an-kpi"><small>بهترین روز هفته</small><b style="direction:rtl">${best>=0?AN_WD[best]:'—'}</b></div>
+    <div class="an-kpi"><small>ضعیف‌ترین روز هفته</small><b style="direction:rtl">${worst>=0?AN_WD[worst]:'—'}</b></div></div>`;
+  // weekday
+  h+=`<div class="an-sec"><div class="an-h">📅 روزهای هفته — میانگین هر روز</div><div class="an-bars">`+
+    AN_WD.map((n,i)=>`<div class="an-row ${i===best?'best':''} ${i===worst?'worst':''}"><span>${n}${i===best?' 🏆':i===worst?' 🔻':''}</span>
+      <div class="bar"><i style="width:${(avgWd[i]/mx*100).toFixed(1)}%"></i></div>
+      <span class="v">${avgWd[i]?anFmt(avgWd[i]):'—'} <small style="color:#aaa">(${wdN[i]}×)</small></span></div>`).join('')+
+    `</div><div class="an-note">میانگین = جمع آن روزِ هفته ÷ تعداد آن روز در بازه (عدد داخل پرانتز). جمع کل هر روز: ${AN_WD.map((n,i)=>n+' '+anFmt(wd[i])).join(' · ')}</div></div>`;
+  // hours
+  const hs=hr.map((v,i)=>({v,i})).filter(x=>x.v>0); const h0=hs.length?Math.min(...hs.map(x=>x.i)):8, h1=hs.length?Math.max(...hs.map(x=>x.i)):20;
+  const hmx=Math.max(...hr,1); const bh=hs.length?hs.reduce((a,b)=>b.v>a.v?b:a).i:-1;
+  let cols='', xl='';
+  for(let i=h0;i<=h1;i++){ cols+=`<div class="an-col ${i===bh?'best':''}" title="${i}:00–${i+1}:00 · ${anFmt(hr[i])}"><b>${hr[i]?Math.round(hr[i]/tot*100)+'%':''}</b><i style="height:${(hr[i]/hmx*100).toFixed(1)}%"></i></div>`; xl+=`<span>${i}</span>`; }
+  h+=`<div class="an-sec"><div class="an-h">🕐 ساعت‌های روز — سهم هر ساعت از کل ${bh>=0?`(شلوغ‌ترین: ${bh}:00 تا ${bh+1}:00)`:''}</div>
+    <div class="an-cols">${cols}</div><div class="an-xl">${xl}</div></div>`;
+  // heatmap
+  const hmv=[]; heat.forEach((r,w)=>r.forEach((v,i)=>{ if(i>=h0&&i<=h1) hmv.push(wdN[w]?v/wdN[w]:0); })); const hmm=Math.max(...hmv,1);
+  h+=`<div class="an-sec"><div class="an-h">🔥 روز × ساعت — کجا شلوغ‌تر است؟ (پررنگ‌تر = فروش بیشتر)</div><div style="overflow-x:auto"><table class="an-heat"><tr><th></th>${Array.from({length:h1-h0+1},(_,k)=>`<th>${h0+k}</th>`).join('')}</tr>`+
+    AN_WD.map((n,w)=>`<tr><td class="l">${n}</td>${Array.from({length:h1-h0+1},(_,k)=>{ const v=wdN[w]?heat[w][h0+k]/wdN[w]:0, a=v/hmm;
+      return `<td title="${n} ${h0+k}:00 · ${anFmt(v)} میانگین" style="background:rgba(26,122,74,${(a*0.95).toFixed(2)});color:${a>0.55?'#fff':'#555'}">${v?(AN.measure==='amount'?Math.round(v/1000)+'k':Math.round(v*10)/10):''}</td>`; }).join('')}</tr>`).join('')+
+    `</table></div><div class="an-note">هر خانه = میانگین فروش آن روزِ هفته در آن ساعت${AN.measure==='amount'?' (k = هزار فورینت)':''}.</div></div>`;
+  box.innerHTML=h;
+  anYears();
+}
+async function anYears(){
+  const box=document.getElementById('anYears'); if(!box) return;
+  box.innerHTML='<div class="no-data">⏳</div>';
+  let rows; try { rows=await anFetch(null); } catch(e){ box.innerHTML='<div class="no-data">❌</div>'; return; }
+  const list=rows.filter(anKeep);
+  if(!list.length){ box.innerHTML='<div class="no-data">—</div>'; return; }
+  const now=new Date(), Y={}, YM={}, ytd={};
+  const md=(d)=>d.getMonth()*100+d.getDate(), nowMd=md(now);
+  list.forEach(s=>{ const d=new Date(s.time), y=d.getFullYear(), v=anVal(s);
+    Y[y]=(Y[y]||0)+v; YM[y]=YM[y]||new Array(12).fill(0); YM[y][d.getMonth()]+=v;
+    if(md(d)<=nowMd) ytd[y]=(ytd[y]||0)+v; });
+  const ys=Object.keys(Y).map(Number).sort();
+  const g=(a,b)=>b?((a-b)/b*100):null, gs=x=>x==null?'—':`<span style="color:${x>=0?'var(--green)':'var(--red)'};font-weight:700">${x>=0?'▲':'▼'} ${Math.abs(x).toFixed(1)}%</span>`;
+  let h=`<table class="an-tbl"><tr><th>سال</th><th>جمع کل سال</th><th>رشد نسبت به سال قبل</th><th>از ۱ ژانویه تا ${now.getDate()} ${AN_MON[now.getMonth()]}</th><th>رشد در همین بازه</th></tr>`+
+    ys.map((y,i)=>`<tr><td><b>${y}</b>${y===now.getFullYear()?' <small style="color:#999">(ناتمام)</small>':''}</td><td class="n">${anFmt(Y[y])}</td><td>${i?gs(g(Y[y],Y[ys[i-1]])):'—'}</td><td class="n">${anFmt(ytd[y]||0)}</td><td>${i?gs(g(ytd[y]||0,ytd[ys[i-1]]||0)):'—'}</td></tr>`).join('')+'</table>';
+  h+=`<div class="an-note">چون سال جاری هنوز تمام نشده، ستون «همین بازه» منصفانه‌تر است: فروش از اول ژانویه تا امروز را با همان روزهای سال قبل مقایسه می‌کند.</div>`;
+  h+=`<div style="overflow-x:auto;margin-top:10px"><table class="an-tbl"><tr><th>ماه</th>${ys.map(y=>`<th>${y}</th>`).join('')}</tr>`+
+    AN_MON.map((m,i)=>`<tr><td>${m}</td>${ys.map((y,k)=>{ const v=YM[y][i], p=k?YM[ys[k-1]][i]:0; const gg=k&&p?g(v,p):null;
+      const part=(y===now.getFullYear()&&i===now.getMonth()); return `<td class="n">${v?anFmt(v):'—'}${part&&v?'<br><small style="color:#999">(تا امروز)</small>':''}${gg!=null&&v?`<br><small style="color:${gg>=0?'var(--green)':'var(--red)'}">${gg>=0?'▲':'▼'}${Math.abs(gg).toFixed(0)}%</small>`:''}</td>`; }).join('')}</tr>`).join('')+'</table></div>';
+  box.innerHTML=h;
+}
+(function(){
+  const pg=document.getElementById('page-reports'); if(!pg||document.getElementById('anCard')) return;
+  const c=document.createElement('div'); c.className='card'; c.id='anCard'; c.style.marginTop='14px';
+  c.innerHTML=`<div class="card-title">📈 تحلیل فروش — روزهای هفته، ساعت‌ها و سال‌ها</div>
+    <div class="an-btns">${[['30d','۳۰ روز اخیر'],['90d','۳ ماه اخیر'],['season','این فصل'],['year','امسال'],['12m','۱۲ ماه اخیر'],['all','همه'],['custom','بازهٔ دلخواه']].map(([k,t])=>`<button class="an-btn ${k===AN.period?'on':''}" onclick="anSet('period','${k}',this)">${t}</button>`).join('')}</div>
+    <div id="anCustom" style="display:none;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><input type="date" id="anFrom" class="fi" style="direction:ltr;padding:5px 8px;font-size:12px" onchange="anRender()"><span style="font-size:12px">تا</span><input type="date" id="anTo" class="fi" style="direction:ltr;padding:5px 8px;font-size:12px" onchange="anRender()"></div>
+    <div class="an-btns"><button class="an-btn on" onclick="anSet('measure','amount',this)">💰 مبلغ فروش</button><button class="an-btn" onclick="anSet('measure','count',this)">🧾 تعداد خرید</button></div>
+    <div class="an-btns"><button class="an-btn on" onclick="anSet('src','all',this)">همه فروش‌ها</button><button class="an-btn" onclick="anSet('src','shop',this)">🏪 فقط فروشگاه</button><button class="an-btn" onclick="anSet('src','online',this)">🛒 فقط آنلاین</button></div>
+    <div id="anOut"></div>
+    <div class="an-sec"><div class="an-h">📆 مقایسهٔ سال‌ها و ماه‌ها</div><div id="anYears"></div></div>`;
+  pg.appendChild(c);
+})();
+let _anT=null;
+const _showPageV19=window.showPage;
+window.showPage=function(name,el){ const r=_showPageV19(name,el); if(name==='reports'){ clearTimeout(_anT); _anT=setTimeout(anRender,300); } if(name==='codes') mcLoad(); return r; };
+
+// ======================= 2) MEMBER GIFT CAMPAIGNS =======================
+let mcList=[], mcEdit=null;
+function mcToday(o){ const d=new Date(); d.setDate(d.getDate()+(o||0)); return d.toISOString().slice(0,10); }
+function mcProd(id){ return products.find(p=>String(p.id)===String(id)); }
+function mcOptText(o){ return o.label||(o.items||[]).map(i=>{ const p=mcProd(i.product_id); return (i.qty>1?i.qty+'× ':'')+(p?p.name:'#'+i.product_id)+(Number(i.pct)<100?' (−'+i.pct+'%)':''); }).join(' + '); }
+async function mcLoad(){
+  const el=document.getElementById('mcList'); if(!el) return;
+  let r; try { r=await db.rpc('member_campaign_list'); } catch(e){ r={error:e}; }
+  if(r.error){ el.innerHTML='<div class="no-data">'+(/member_campaign_list|PGRST202/.test(String(r.error.message||r.error.code||''))?'⚠️ اول فایل SQL هدیهٔ اعضا (aradi_campaign_1.sql) را در Supabase اجرا کنید.':'❌ '+escP(r.error.message||''))+'</div>'; return; }
+  mcList=r.data||[];
+  const today=mcToday();
+  el.innerHTML=mcList.length?mcList.map(c=>{ const live=c.active&&today>=c.starts_on&&today<=c.ends_on; const st=!c.active?'⏸️ خاموش':today<c.starts_on?'⏳ هنوز شروع نشده':today>c.ends_on?'⌛ تمام شده':'🟢 فعال';
+    const tot=Object.values(c.claims||{}).reduce((a,b)=>a+b,0);
+    return `<div class="mc-item" style="${live?'border-color:var(--green)':''}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>🎁 ${escP(c.title)}</b><span style="font-size:12px">${st}</span></div>
+      <div style="font-size:12px;color:#666;margin:4px 0">📅 ${c.starts_on} تا ${c.ends_on} · ${c.max_per_member?(c.max_per_member===1?'یک بار برای هر عضو':c.max_per_member+' بار برای هر عضو'):'با هر خرید آنلاین'} · حداقل خرید: ${Number(c.min_total||0).toLocaleString()} Ft</div>
+      <div style="font-size:12px">${(c.options||[]).map(o=>`• ${escP(mcOptText(o))} — <b>${(c.claims||{})[o.id]||0}</b> نفر انتخاب کرده‌اند`).join('<br>')}</div>
+      <div style="font-size:12px;margin-top:4px">جمع هدیه‌های داده‌شده: <b>${tot}</b> <small style="color:#999">(سفارش‌های لغوشده حساب نمی‌شوند)</small></div>
+      <div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-sm" style="background:var(--green-l);color:var(--green)" onclick="mcOpen(${c.id})">✏️ ویرایش</button>
+      <button class="btn btn-sm" style="background:#fff;border:1px solid var(--border)" onclick="mcToggle(${c.id})">${c.active?'⏸️ خاموش کن':'▶️ روشن کن'}</button></div></div>`; }).join(''):'<div class="no-data">هنوز هدیه‌ای ساخته نشده</div>';
+}
+function mcOpen(id){
+  const c=id?mcList.find(x=>x.id===id):null;
+  mcEdit=c?JSON.parse(JSON.stringify(c)):{title:'',title_en:'',title_hu:'',starts_on:mcToday(),ends_on:mcToday(7),active:true,max_per_member:1,min_total:0,options:[{label:'',items:[{product_id:'',qty:1,pct:100}]}]};
+  mcForm();
+}
+function mcForm(){
+  const f=document.getElementById('mcForm'); if(!f) return;
+  if(!mcEdit){ f.innerHTML=''; return; }
+  const e=mcEdit, v=x=>escP(x==null?'':String(x));
+  const prodName=id=>{ const p=mcProd(id); return p?p.name+' — #'+p.id:''; };
+  f.innerHTML=`<div class="mc-item" style="border:2px solid var(--green)">
+    <div style="font-weight:700;margin-bottom:8px">${e.id?'✏️ ویرایش هدیه':'✨ هدیهٔ جدید برای اعضای باشگاه'}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">
+      <div><label class="fl">نام هدیه (فارسی) *</label><input class="fi" style="width:100%" value="${v(e.title)}" oninput="mcEdit.title=this.value" placeholder="مثلاً: هدیهٔ یلدا"></div>
+      <div><label class="fl">English</label><input class="fi" style="width:100%;direction:ltr" value="${v(e.title_en)}" oninput="mcEdit.title_en=this.value" placeholder="Yalda gift"></div>
+      <div><label class="fl">Magyar</label><input class="fi" style="width:100%;direction:ltr" value="${v(e.title_hu)}" oninput="mcEdit.title_hu=this.value" placeholder="Jalda ajándék"></div>
+      <div><label class="fl">از تاریخ</label><input type="date" class="fi" style="width:100%;direction:ltr" value="${v(e.starts_on)}" onchange="mcEdit.starts_on=this.value"></div>
+      <div><label class="fl">تا تاریخ (خودِ این روز هم حساب است)</label><input type="date" class="fi" style="width:100%;direction:ltr" value="${v(e.ends_on)}" onchange="mcEdit.ends_on=this.value"></div>
+      <div><label class="fl">چند بار برای هر عضو؟</label><select class="fi" style="width:100%" onchange="mcEdit.max_per_member=this.value?Number(this.value):null">${[1,2,3,5,10].map(n=>`<option value="${n}" ${e.max_per_member===n?'selected':''}>${n===1?'فقط یک بار':n+' بار'}</option>`).join('')}<option value="" ${!e.max_per_member?'selected':''}>با هر خرید آنلاین (نامحدود)</option></select></div>
+      <div><label class="fl">حداقل مبلغ خرید (Ft) — ۰ یعنی بدون حداقل</label><input type="number" min="0" step="500" class="fi" style="width:100%" value="${v(e.min_total||0)}" oninput="mcEdit.min_total=Number(this.value)||0"></div>
+    </div>
+    <div style="font-weight:700;margin:12px 0 6px">گزینه‌ها — مشتری <u>یکی</u> را انتخاب می‌کند:</div>
+    ${(e.options||[]).map((o,oi)=>`<div class="mc-opt"><div style="display:flex;gap:6px;align-items:center"><b style="font-size:12px">گزینهٔ ${oi+1}</b>
+        <input class="fi" style="flex:1;font-size:12px;padding:6px 8px" value="${v(o.label)}" oninput="mcEdit.options[${oi}].label=this.value" placeholder="نام گزینه (اختیاری) — مثلاً: آش شعله‌قلمکار">
+        ${e.options.length>1?`<button class="btn btn-sm" style="background:none;color:var(--red)" onclick="mcEdit.options.splice(${oi},1);mcForm()">🗑️</button>`:''}</div>
+      ${(o.items||[]).map((it,ii)=>`<div class="mc-it">
+        <input class="fi" list="mcProdList" style="font-size:12px;padding:6px 8px" value="${v(prodName(it.product_id))}" placeholder="🔍 نام کالا را بنویسید و انتخاب کنید" onchange="mcPick(${oi},${ii},this)">
+        <input type="number" min="1" max="20" class="fi" style="font-size:12px;padding:6px 8px" value="${v(it.qty||1)}" title="تعداد" oninput="mcEdit.options[${oi}].items[${ii}].qty=Number(this.value)||1">
+        <select class="fi" style="font-size:12px;padding:6px 4px" onchange="mcEdit.options[${oi}].items[${ii}].pct=Number(this.value)">${[[100,'🎁 رایگان'],[50,'۵۰٪ تخفیف'],[30,'۳۰٪ تخفیف'],[25,'۲۵٪ تخفیف'],[20,'۲۰٪ تخفیف'],[10,'۱۰٪ تخفیف']].map(([p,t])=>`<option value="${p}" ${Number(it.pct)===p?'selected':''}>${t}</option>`).join('')}${[100,50,30,25,20,10].includes(Number(it.pct))?'':`<option value="${it.pct}" selected>${it.pct}٪ تخفیف</option>`}</select>
+        ${o.items.length>1?`<button class="btn btn-sm" style="background:none;color:var(--red);padding:0" onclick="mcEdit.options[${oi}].items.splice(${ii},1);mcForm()">✕</button>`:'<span></span>'}</div>`).join('')}
+      <button class="btn btn-sm" style="background:none;color:var(--green);margin-top:6px" onclick="mcEdit.options[${oi}].items.push({product_id:'',qty:1,pct:100});mcForm()">➕ کالای دیگر در همین گزینه</button></div>`).join('')}
+    <button class="btn btn-sm" style="background:var(--green-l);color:var(--green)" onclick="mcEdit.options.push({label:'',items:[{product_id:'',qty:1,pct:100}]});mcForm()">➕ گزینهٔ دیگر</button>
+    <div class="an-note">نکته: درصد تخفیف را می‌توانید برای هر کالا جدا بگذارید. «رایگان» یعنی قیمت صفر در سفارش.</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-green" onclick="mcSave()" id="mcSaveBtn">💾 ذخیره</button><button class="btn" style="background:#f1f1f1" onclick="mcEdit=null;mcForm()">انصراف</button></div>
+    <div id="mcMsg" style="font-size:12px;margin-top:6px"></div></div>`;
+  let dl=document.getElementById('mcProdList'); if(!dl){ dl=document.createElement('datalist'); dl.id='mcProdList'; document.body.appendChild(dl); }
+  dl.innerHTML=products.filter(p=>p.price!=null).map(p=>`<option value="${escP(p.name+' — #'+p.id)}">`).join('');
+}
+function mcPick(oi,ii,inp){ if(!mcEdit||!mcEdit.options[oi]||!mcEdit.options[oi].items[ii]) return; const m=String(inp.value).match(/#(\d+)\s*$/); const p=m?mcProd(m[1]):products.find(x=>x.name===inp.value.trim());
+  mcEdit.options[oi].items[ii].product_id=p?p.id:''; inp.style.borderColor=p?'var(--green)':'var(--red)'; }
+async function mcSave(){
+  const e=mcEdit, msg=document.getElementById('mcMsg');
+  if(!String(e.title||'').trim()){ msg.innerHTML='<span style="color:var(--red)">نام هدیه را بنویسید.</span>'; return; }
+  if(!e.starts_on||!e.ends_on||e.ends_on<e.starts_on){ msg.innerHTML='<span style="color:var(--red)">تاریخ‌ها را درست انتخاب کنید.</span>'; return; }
+  const opts=(e.options||[]).map(o=>Object.assign({},o,{items:(o.items||[]).filter(i=>i.product_id)})).filter(o=>o.items.length);
+  if(!opts.length){ msg.innerHTML='<span style="color:var(--red)">حداقل یک کالا انتخاب کنید (از فهرست پیشنهادی).</span>'; return; }
+  if((e.options||[]).some(o=>(o.items||[]).some(i=>!i.product_id))){ msg.innerHTML='<span style="color:var(--red)">یک کالا درست انتخاب نشده (کادر قرمز). از فهرست پیشنهادی انتخاب کنید.</span>'; return; }
+  const btn=document.getElementById('mcSaveBtn'); btn.disabled=true; msg.textContent='⏳';
+  let r; try { r=await db.rpc('member_campaign_save',{p:Object.assign({},e,{options:opts,max_per_member:e.max_per_member||'',claims:undefined})}); } catch(x){ r={error:x}; }
+  btn.disabled=false;
+  if(r.error){ msg.innerHTML='<span style="color:var(--red)">❌ '+escP(r.error.message||'')+'</span>'; return; }
+  showToast('✅ هدیه ذخیره شد','ok'); mcEdit=null; mcForm(); mcLoad();
+}
+async function mcToggle(id){ const c=mcList.find(x=>x.id===id); if(!c) return;
+  let r; try { r=await db.rpc('member_campaign_save',{p:Object.assign({},c,{active:!c.active,max_per_member:c.max_per_member||'',claims:undefined})}); } catch(x){ r={error:x}; }
+  if(r.error){ alert('❌ '+(r.error.message||'')); return; } mcLoad(); }
+(function(){
+  const pg=document.getElementById('page-codes'); if(!pg||document.getElementById('mcCard')) return;
+  const c=document.createElement('div'); c.className='card'; c.id='mcCard'; c.style.marginTop='14px';
+  c.innerHTML=`<div class="card-title">🎁 هدیه / تخفیف انتخابی برای اعضای باشگاه <button class="btn btn-green btn-sm" onclick="mcOpen()">➕ هدیهٔ جدید</button></div>
+    <div style="font-size:12px;color:#666;margin-bottom:10px;line-height:1.7">مثال: «هدیهٔ یلدا» — عضو باشگاه هنگام خرید آنلاین یکی از گزینه‌ها را انتخاب می‌کند (مثلاً آش یا ۲ چیپس) و همراه سفارشش می‌آید. شمارهٔ تلفن عضو کافی است. هدیه در سفارش آنلاین با 🎁 و قیمت صفر دیده می‌شود.</div>
+    <div id="mcForm"></div><div id="mcList"><div class="no-data">در حال بارگذاری...</div></div>`;
+  pg.appendChild(c);
+})();
+</script>
 </body>
 </html>
