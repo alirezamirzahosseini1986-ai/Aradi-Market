@@ -4796,9 +4796,23 @@ async function mcToggle(id){ const c=mcList.find(x=>x.id===id); if(!c) return;
   pg.appendChild(c);
 })();
 </script>
-<!-- ===== v20: club members without Telegram — send them the link on WhatsApp ===== -->
+<!-- ===== v20: club members without Telegram — send them the link (e-mail from the shop, or WhatsApp) ===== -->
 <script>
-let tgNoAll=false;
+let tgNoAll=false, tgMailSt={}, tgMailOk=null;
+async function tgMailLoad(){
+  let r; try { r=await db.rpc('tg_invite_status'); } catch(e){ r={error:e}; }
+  tgMailOk=!r.error; tgMailSt=(!r.error&&r.data)||{}; renderTgMissing();
+}
+async function tgMailSend(ids){
+  const n=ids?ids.length:null;
+  if(!ids&&!confirm('ایمیل «اتصال به تلگرام» از info@aradimcf.com برای همهٔ اعضای بدون تلگرام که ایمیل دارند فرستاده شود؟\n(به کسی که در ۳ روز گذشته ایمیل گرفته دوباره فرستاده نمی‌شود)')) return;
+  let r; try { r=await db.rpc('tg_invite_emails',{p_ids:ids||null}); } catch(e){ r={error:e}; }
+  if(r.error){ alert(/EMAIL_NOT_SET/.test(r.error.message||'')?'ایمیل فروشگاه (Brevo) تنظیم نشده است.':'❌ '+(r.error.message||'')); return; }
+  const d=r.data||{};
+  showToast(d.sent?`✅ ${d.sent} ایمیل در صف ارسال است (تا ۱ دقیقه)`:(d.recent?'⏳ در ۳ روز گذشته ایمیل گرفته‌اند':'این عضو ایمیل ندارد'),'ok');
+  if(!ids&&(d.no_email||d.recent)) alert(`✅ فرستاده شد: ${d.sent||0}\n⏳ در ۳ روز گذشته ایمیل گرفته بودند: ${d.recent||0}\n✉️ بدون ایمیل (فقط واتس‌اپ): ${d.no_email||0}`);
+  tgMailLoad();
+}
 function renderTgMissing(){
   const col=document.querySelector('#page-crm .crm-grid > div'); if(!col) return;
   let card=document.getElementById('tgMissCard');
@@ -4807,17 +4821,22 @@ function renderTgMissing(){
     .sort((a,b)=>String(b.joined_at||b.created_at||'').localeCompare(String(a.joined_at||a.created_at||'')));
   if(!list.length){ card.style.display='none'; return; }
   card.style.display='';
+  const hasMail=c=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email||'');
   const show=tgNoAll?list:list.slice(0,8);
-  card.innerHTML=`<div class="card-title">📲 اعضای باشگاه بدون تلگرام <span style="background:#229ED9;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px">${list.length}</span></div>
-    <div style="font-size:12px;color:#666;margin-bottom:8px;line-height:1.6">این‌ها عضو شده‌اند ولی تلگرامشان وصل نیست؛ پس کد عضویت، امتیاز و هدیهٔ تولد به دستشان نمی‌رسد. روی «واتس‌اپ» بزنید تا لینک اتصال برایشان فرستاده شود.</div>
-    ${show.map(c=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px">
+  card.innerHTML=`<div class="card-title">📲 اعضای باشگاه بدون تلگرام <span style="background:#229ED9;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px">${list.length}</span>
+      ${tgMailOk!==false?`<button class="btn btn-sm" style="background:#0f5c36;color:#fff" onclick="tgMailSend(null)">✉️ ایمیل به همه (${list.filter(hasMail).length})</button>`:''}</div>
+    <div style="font-size:12px;color:#666;margin-bottom:8px;line-height:1.6">${tgMailOk===false?'⚠️ برای ایمیل خودکار، فایل aradi_tg_email_1.sql را یک بار در Supabase اجرا کنید.<br>':''}این‌ها عضو شده‌اند ولی تلگرامشان وصل نیست. از این به بعد بلافاصله بعد از عضویت، ایمیل «اتصال به تلگرام» خودکار از <b>info@aradimcf.com</b> فرستاده می‌شود (شمارهٔ شما دیده نمی‌شود). برای اعضای قبلی «✉️ ایمیل به همه» را بزنید.</div>
+    ${show.map(c=>{ const last=tgMailSt[c.id]; return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px">
       <div style="flex:1;min-width:0"><b>${escP(c.full_name||'—')}</b> <span style="color:#888;direction:ltr;display:inline-block">${escP(c.phone)}</span>
-        ${c.joined_at?`<div style="font-size:11px;color:#999">عضویت: ${new Date(c.joined_at).toLocaleDateString('fa-IR')}</div>`:''}</div>
-      <button class="btn btn-sm" style="background:#25D366;color:#fff" onclick="customerTgLink(${Number(c.id)})">💬 واتس‌اپ</button></div>`).join('')}
+        <div style="font-size:11px;color:#999">${c.joined_at?'عضویت: '+new Date(c.joined_at).toLocaleDateString('fa-IR'):''}${last?' · 📧 ایمیل: '+new Date(last).toLocaleDateString('fa-IR'):''}${hasMail(c)?'':' · بدون ایمیل'}</div></div>
+      ${hasMail(c)&&tgMailOk!==false?`<button class="btn btn-sm" style="background:#0f5c36;color:#fff" title="ایمیل از info@aradimcf.com" onclick="tgMailSend([${Number(c.id)}])">✉️</button>`:''}
+      <button class="btn btn-sm" style="background:#25D366;color:#fff" title="از واتس‌اپ همین دستگاه فرستاده می‌شود" onclick="customerTgLink(${Number(c.id)})">💬</button></div>`; }).join('')}
     ${list.length>8?`<button class="btn btn-sm" style="background:none;color:var(--green);margin-top:6px" onclick="tgNoAll=!tgNoAll;renderTgMissing()">${tgNoAll?'نمایش کمتر':'نمایش همه ('+list.length+')'}</button>`:''}`;
 }
 const _renderCustomersV20=renderCustomers;
 renderCustomers=function(){ const r=_renderCustomersV20.apply(this,arguments); try{ renderTgMissing(); }catch(e){} return r; };
+const _showPageV20=window.showPage;
+window.showPage=function(name,el){ const r=_showPageV20(name,el); if(name==='crm') tgMailLoad(); return r; };
 </script>
 </body>
 </html>
