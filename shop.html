@@ -5443,5 +5443,136 @@ db.rpc=async function(fn,args){
   }
 })();
 </script>
+<!-- ===== v19: gift / discount of choice for club members (campaigns, e.g. Yalda) ===== -->
+<style>
+#campGroup{border:2px solid var(--gold);background:#fffaf0;border-radius:12px;padding:12px;margin-bottom:14px}
+#campGroup .cp-title{font-weight:800;font-size:14px;color:#7a5418;margin-bottom:4px}
+#campGroup .cp-sub{font-size:12px;color:#6b5a3a;line-height:1.55;margin-bottom:8px}
+.cp-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.cp-opt{border:2px solid #e8dcc3;background:#fff;border-radius:12px;padding:8px;cursor:pointer;text-align:center;position:relative;transition:all .15s}
+.cp-opt.on{border-color:var(--green);background:var(--green-l);box-shadow:0 0 0 2px rgba(26,122,74,.15)}
+.cp-opt.off{opacity:.55;cursor:default}
+.cp-opt .im{display:flex;gap:4px;justify-content:center;height:70px;align-items:center}
+.cp-opt .im img{max-height:70px;max-width:70px;object-fit:contain;border-radius:8px}
+.cp-opt .im span{font-size:38px}
+.cp-opt b{display:block;font-size:12.5px;margin-top:6px;line-height:1.35}
+.cp-opt small{display:block;font-size:11px;color:var(--green);font-weight:700;margin-top:2px}
+.cp-opt .ck{position:absolute;top:6px;inset-inline-end:6px;width:20px;height:20px;border-radius:50%;border:2px solid #cbb994;background:#fff;font-size:12px;line-height:16px;color:#fff}
+.cp-opt.on .ck{background:var(--green);border-color:var(--green)}
+.cp-none{font-size:12px;color:var(--gray);background:none;border:none;cursor:pointer;margin-top:6px;text-decoration:underline}
+.cp-msg{font-size:12.5px;font-weight:700;margin-top:8px;line-height:1.5}
+.cp-msg button{background:var(--green);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer;margin-inline-start:6px}
+#campBanner{max-width:1200px;margin:12px auto 0;padding:0 12px}
+#campBanner .in{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#7a1f2b,#a8323f);color:#fff;border-radius:14px;padding:10px 14px;font-size:13px;line-height:1.5}
+#campBanner .in b{font-size:14px}
+#campBanner .in button{margin-inline-start:auto;background:#fff;color:#7a1f2b;border:none;border-radius:10px;padding:8px 12px;font-weight:800;cursor:pointer;white-space:nowrap}
+</style>
+<script>
+(function(){
+  const CP={list:[], pick:{}, t:null, ready:false, phone:''};
+  window.CP=CP;
+  Object.assign(ERR_TXT,{
+    CAMPAIGN_NOT_MEMBER:['هدیه فقط برای اعضای باشگاه است — شماره‌ای که وارد کردید عضو نیست.','The gift is for club members only — this phone number is not a member.','Az ajándék csak klubtagoknak jár — ez a telefonszám nem tag.'],
+    CAMPAIGN_MIN:['برای این هدیه مبلغ خرید کافی نیست.','Your order is below the minimum for this gift.','A rendelés nem éri el az ajándék minimumát.'],
+    CAMPAIGN_USED:['شما این هدیه را قبلاً گرفته‌اید.','You have already received this gift.','Ezt az ajándékot már megkapta.'],
+    CAMPAIGN_ENDED:['زمان این هدیه تمام شده است.','This gift offer has ended.','Ez az ajándékakció véget ért.'],
+    CAMPAIGN_OPTION:['هدیهٔ انتخاب‌شده در دسترس نیست. لطفاً دوباره انتخاب کنید.','The chosen gift is not available. Please choose again.','A választott ajándék nem elérhető. Kérjük, válasszon újra.']
+  });
+  const T3=(o,k)=>currentLang==='en'?(o[k+'_en']||o[k]):currentLang==='hu'?(o[k+'_hu']||o[k+'_en']||o[k]):o[k];
+  const ft=n=>Math.round(n).toLocaleString()+' Ft';
+  function optText(o){
+    if(T3(o,'label')) return T3(o,'label');
+    return o.items.map(i=>(i.qty>1?i.qty+'× ':'')+i.name).join(' + ');
+  }
+  function optDeal(o){
+    const free=o.items.every(i=>Number(i.pct)>=100);
+    if(free) return '🎁 '+L3('رایگان','Free','Ingyenes');
+    const p=[...new Set(o.items.map(i=>Number(i.pct)))];
+    return p.length===1?'−'+p[0]+'% '+L3('تخفیف','off','kedvezmény'):L3('با تخفیف','discounted','kedvezményes');
+  }
+  function optImgs(o){
+    const im=o.items.filter(i=>i.image_url).slice(0,2).map(i=>`<img src="${escH(i.image_url)}" alt="" loading="lazy">`).join('');
+    return im||'<span>🎁</span>';
+  }
+  function sub(){ try { return getOrderTotals().sub; } catch(e){ return 0; } }
+  function phone(){ const e=document.getElementById('oPhone'); return e?e.value.trim():''; }
+
+  async function load(){
+    let r; try { r=await db.rpc('member_campaigns_offer',{p_phone:phone()||null, p_subtotal:sub()}); } catch(e){ r={error:e}; }
+    if(r.error||!Array.isArray(r.data)){ CP.list=[]; CP.ready=false; }
+    else { CP.list=r.data; CP.ready=true; }
+    // drop choices that are no longer possible
+    Object.keys(CP.pick).forEach(cid=>{ const c=CP.list.find(x=>String(x.id)===cid); if(!c||c.status!=='ok'||!c.options.some(o=>o.id===CP.pick[cid])) delete CP.pick[cid]; });
+    render(); banner();
+  }
+  CP.refresh=function(delay){ clearTimeout(CP.t); CP.t=setTimeout(load, delay==null?350:delay); };
+
+  function ensureBox(){
+    let g=document.getElementById('campGroup'); if(g) return g;
+    const pg=document.getElementById('pointsGroup'); if(!pg) return null;
+    g=document.createElement('div'); g.id='campGroup'; g.className='form-group'; g.style.display='none';
+    pg.parentNode.insertBefore(g,pg); return g;
+  }
+  function render(){
+    const g=ensureBox(); if(!g) return;
+    if(!CP.list.length){ g.style.display='none'; g.innerHTML=''; return; }
+    g.style.display='block';
+    g.innerHTML=CP.list.map(c=>{
+      const st=c.status, can=st==='ok', cid=String(c.id);
+      const need=Math.max(0,Number(c.min_total||0)-sub());
+      let msg='';
+      if(st==='not_member') msg=`<div class="cp-msg" style="color:#7a1f2b">${phone()?L3('این هدیه برای اعضای باشگاه است و این شماره عضو نیست.','This gift is for club members — this number is not a member yet.','Az ajándék klubtagoknak jár — ez a szám még nem tag.'):L3('شمارهٔ تلفن عضویت باشگاه را در فرم بنویسید تا هدیه فعال شود.','Enter your club member phone number above to unlock the gift.','Adja meg fent a klubtag telefonszámát az ajándékhoz.')}${phone()?`<button type="button" onclick="closeOrderModal();openLoyaltyModal(${escH(JSON.stringify(phone()))})">⭐ ${L3('عضویت رایگان','Join free','Ingyenes tagság')}</button>`:''}</div>`;
+      else if(st==='min') msg=`<div class="cp-msg" style="color:#7a5418">🛒 ${L3('با '+ft(need)+' خرید بیشتر این هدیه را می‌گیرید.','Add '+ft(need)+' more to get this gift.','Még '+ft(need)+' vásárlással megkapja az ajándékot.')}</div>`;
+      else if(st==='used_up') msg=`<div class="cp-msg" style="color:var(--gray)">✔️ ${L3('شما این هدیه را قبلاً گرفته‌اید.','You have already received this gift.','Ezt az ajándékot már megkapta.')}</div>`;
+      else if(!CP.pick[cid]) msg=`<div class="cp-msg" style="color:var(--green)">👆 ${L3('یکی را انتخاب کنید — همراه سفارشتان می‌آید.','Choose one — it comes with your order.','Válasszon egyet — a rendelésével együtt érkezik.')}</div>`;
+      const rules=[c.min_total>0?L3('خرید از '+ft(c.min_total),'orders from '+ft(c.min_total),ft(c.min_total)+' feletti rendelésnél'):'',
+                   c.max_per_member?L3(c.max_per_member===1?'یک بار برای هر عضو':c.max_per_member+' بار برای هر عضو',c.max_per_member===1?'once per member':c.max_per_member+'× per member',c.max_per_member===1?'tagonként egyszer':'tagonként '+c.max_per_member+'×'):L3('با هر خرید آنلاین','with every online order','minden online rendelésnél'),
+                   L3('تا '+c.ends_on,'until '+c.ends_on,c.ends_on+'-ig')].filter(Boolean).join(' · ');
+      return `<div data-cid="${cid}" style="margin-bottom:6px">
+        <div class="cp-title">🎁 ${escH(T3(c,'title'))} — ${L3('ویژهٔ اعضای باشگاه','for club members','klubtagoknak')}</div>
+        <div class="cp-sub">${escH(rules)}</div>
+        <div class="cp-opts">${c.options.map(o=>`<div class="cp-opt ${CP.pick[cid]===o.id?'on':''} ${can?'':'off'}" ${can?`onclick="CP.choose('${cid}','${escH(o.id)}')"`:''}>
+          <span class="ck">${CP.pick[cid]===o.id?'✓':''}</span><div class="im">${optImgs(o)}</div><b>${escH(optText(o))}</b><small>${optDeal(o)}</small></div>`).join('')}</div>
+        ${can&&CP.pick[cid]?`<button type="button" class="cp-none" onclick="CP.choose('${cid}',null)">${L3('هدیه نمی‌خواهم','No gift, thanks','Nem kérek ajándékot')}</button>`:''}
+        ${msg}</div>`;
+    }).join('<hr style="border:none;border-top:1px dashed #e0cfa8;margin:10px 0">');
+  }
+  CP.choose=function(cid,oid){ if(oid) CP.pick[cid]=oid; else delete CP.pick[cid]; render(); };
+  CP.choices=function(){ return Object.keys(CP.pick).filter(cid=>{ const c=CP.list.find(x=>String(x.id)===cid); return c&&c.status==='ok'; }).map(cid=>({campaign_id:Number(cid), option_id:CP.pick[cid]})); };
+
+  // home banner while a campaign runs
+  function banner(){
+    const c=CP.list[0]; let b=document.getElementById('campBanner');
+    if(!c){ if(b) b.remove(); return; }
+    if(!b){ const anchor=document.querySelector('.cats-wrap'); if(!anchor) return; b=document.createElement('div'); b.id='campBanner'; anchor.parentNode.insertBefore(b,anchor.nextSibling); }
+    const opts=c.options.map(optText).join(L3(' یا ',' or ',' vagy '));
+    b.innerHTML=`<div class="in"><div style="font-size:26px">🎁</div><div><b>${escH(T3(c,'title'))}</b><br>${L3('اعضای باشگاه با خرید آنلاین هدیه می‌گیرند: ','Club members get a gift with their online order: ','A klubtagok ajándékot kapnak online rendelésükhöz: ')}${escH(opts)}</div>
+      <button type="button" onclick="${(typeof AC==='object'&&AC&&AC.me&&AC.me.is_member)?'toggleCart()':'openLoyaltyModal(\'\')'}">${(typeof AC==='object'&&AC&&AC.me&&AC.me.is_member)?L3('خرید','Shop','Vásárlás'):'⭐ '+L3('عضویت رایگان','Join free','Ingyenes tagság')}</button></div>`;
+  }
+
+  // send the choice with the order
+  const _rpc=db.rpc.bind(db);
+  db.rpc=function(name,args){
+    if(name==='place_order'&&args&&args.p&&CP.ready){
+      const ch=CP.choices();
+      if(ch.length) return _rpc('place_order_campaign',{p:Object.assign({},args.p,{campaign_choices:ch})});
+    }
+    return _rpc(name,args);
+  };
+
+  const _uos=updateOrderSummary; updateOrderSummary=function(){ const r=_uos.apply(this,arguments); CP.refresh(); return r; };
+  const _oom=openOrderModal; openOrderModal=function(){ const r=_oom.apply(this,arguments); CP.refresh(0); return r; };
+  document.addEventListener('input',e=>{ if(e.target&&e.target.id==='oPhone') CP.refresh(600); });
+  const _so=submitOrder;
+  submitOrder=async function(){
+    const r=await _so.apply(this,arguments);
+    try { if(document.getElementById('orderSuccess').style.display==='block') CP.pick={}; } catch(e){}
+    CP.refresh(0); return r;
+  };
+  const _sl=setLang; setLang=function(){ const r=_sl.apply(this,arguments); try{ render(); banner(); }catch(e){} return r; };
+  try { if(typeof acRefresh==='function'){ const _ar=acRefresh; acRefresh=async function(){ const r=await _ar.apply(this,arguments); CP.refresh(0); return r; }; } } catch(e){}
+  CP.refresh(800);
+})();
+</script>
 </body>
 </html>
