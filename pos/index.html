@@ -1071,12 +1071,13 @@ function addProductToCart(p, batchId, lenient){
     lenient = false;
   }
   const tracked = stock!==null && stock!==undefined;
-  if(tracked && stock<=0 && !lenient){ showFlash('❌ موجودی '+name+' تمام شده','err'); return; }
+  if(tracked && stock<=0 && !window._v21Force && !(window.v21OkHas&&v21OkHas(cartKey(p.id,bId)))){ if(window.v21StockAsk){ v21StockAsk(p,batchId,lenient,name,stock); return; } if(!lenient){ showFlash('❌ موجودی '+name+' تمام شده','err'); return; } }
   if(price===null||price===undefined){ showFlash('⚠️ قیمت '+p.name+' ثبت نشده','warn'); return; }
   const key = cartKey(p.id,bId);
+  if(window._v21Force){ (window._v21Ok=window._v21Ok||new Set()).add(key); }
   const ex = cart.find(c=>c.key===key);
   if(ex){
-    if(tracked && ex.qty>=stock && !lenient){ showFlash('⚠️ موجودی کافی نیست','warn'); return; }
+    if(tracked && ex.qty>=stock && !window._v21Force && !(window.v21OkHas&&v21OkHas(key))){ if(window.v21StockAsk){ v21StockAsk(p,batchId,lenient,name,stock); return; } if(!lenient){ showFlash('⚠️ موجودی کافی نیست','warn'); return; } }
     ex.qty++;
     cart=[ex].concat(cart.filter(c=>c!==ex)); // the line just scanned goes to the top
   } else {
@@ -4615,7 +4616,7 @@ async function anFetch(from){
   const c=AN.cache[key]; if(c&&Date.now()-c.t<180000) return c.rows;
   let rows=[], i=0;
   for(;;){
-    let q=db.from('sales').select('id,time,total,items,refunded,source').order('time',{ascending:true}).range(i,i+999);
+    let q=db.from('sales').select('*').order('time',{ascending:true}).range(i,i+999);
     if(from) q=q.gte('time',from.toISOString());
     const r=await q; if(r.error) throw r.error;
     rows=rows.concat(r.data||[]); if(!r.data||r.data.length<1000) break; i+=1000; if(i>200000) break;
@@ -4625,12 +4626,13 @@ async function anFetch(from){
 function anSet(k,v,btn){ AN[k]=v; if(btn){ btn.parentNode.querySelectorAll('.an-btn').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); }
   document.getElementById('anCustom').style.display=AN.period==='custom'?'flex':'none'; anRender(); }
 function anVal(s){ return AN.measure==='amount'?saleNet(s):1; }
-function anKeep(s){ if(isFullyRefunded(s)) return false; if(AN.src==='online') return s.source==='online'; if(AN.src==='shop') return s.source!=='online'; return true; }
+function anOnline(s){ return s.source==='online'||!!s.order_id||/سفارش آنلاین/.test(s.note||''); }
+function anKeep(s){ if(!s||!s.time) return false; try{ if(isFullyRefunded(s)) return false; }catch(e){} if(AN.src==='online') return anOnline(s); if(AN.src==='shop') return !anOnline(s); return true; }
 async function anRender(){
   const box=document.getElementById('anOut'); if(!box) return;
   const {from,to}=anRange();
   box.innerHTML='<div class="no-data">⏳ در حال خواندن فروش‌ها…</div>';
-  let rows; try { rows=await anFetch(from); } catch(e){ box.innerHTML='<div class="no-data">❌ خواندن فروش‌ها ممکن نشد</div>'; return; }
+  let rows; try { rows=await anFetch(from); } catch(e){ box.innerHTML='<div class="no-data">❌ خواندن فروش‌ها ممکن نشد: '+escP(String(e&&e.message||e))+'</div>'; return; }
   const list=rows.filter(s=>{ const d=new Date(s.time); return d<=to&&(!from||d>=from)&&anKeep(s); });
   if(!list.length){ box.innerHTML='<div class="no-data">در این بازه فروشی نیست</div>'; return; }
   const first=from||new Date(new Date(list[0].time).setHours(0,0,0,0));
@@ -4879,8 +4881,9 @@ window.showPage=function(name,el){ const r=_showPageV20(name,el); if(name==='crm
       if(o._rawStatus&&!card.querySelector('.raw-st'))
         card.insertAdjacentHTML('afterbegin',`<div class="raw-st" style="font-size:11px;color:#b26a00;margin-bottom:4px">⚠️ وضعیت ذخیره‌شده: ${escP(String(o._rawStatus))}</div>`);
       if(o.status==='cancelled'&&!card.querySelector('.undo-cx')){
-        const safe=!o.discount_code&&!Number(o.points_used)&&!Number(o.wallet_used)&&!Number(o.gift_used)&&!o.sale_id;
-        card.insertAdjacentHTML('beforeend',`<div class="undo-cx" style="margin-top:8px;font-size:12px;color:#c0392b">❌ لغو شده${o.status_at?' در '+new Date(o.status_at).toLocaleString('fa-IR'):''}
+        const byCust=/مشتری سفارش را تغییر داد/.test(o.note||'');
+        const safe=!byCust&&!o.discount_code&&!Number(o.points_used)&&!Number(o.wallet_used)&&!Number(o.gift_used)&&!o.sale_id;
+        card.insertAdjacentHTML('beforeend',`<div class="undo-cx" style="margin-top:8px;font-size:12px;color:#c0392b">❌ لغو شده${byCust?' — ✏️ مشتری سفارش را تغییر داد (سفارش جدید جایگزین شد)':''}${o.status_at?' در '+new Date(o.status_at).toLocaleString('fa-IR'):''}
           ${safe?`<button class="btn btn-sm" style="margin-inline-start:8px;background:#fff4e0;color:#b26a00;border:1px solid #b26a00" onclick="undoCancelOrder('${escP(o.order_id)}')">↩️ برگرداندن به «جدید»</button>`:''}</div>`);
       } });
     return r;
@@ -4897,6 +4900,126 @@ window.showPage=function(name,el){ const r=_showPageV20(name,el); if(name==='crm
   setInterval(()=>{ try { reloadOnlineOrders(); } catch(e){} },60000);
 })();
 </script>
+<!-- ===== v21: expiry alert with photos, zero-stock question, side-by-side alerts ===== -->
+<style>
+#v21Alerts{z-index:3000;align-items:flex-start;overflow-y:auto}
+#v21Alerts .row{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:flex-start;width:100%;max-width:1200px;margin:auto}
+#v21Alerts .row>.modal{margin:0;flex:1 1 380px;max-width:520px;max-height:88vh;overflow-y:auto}
+#v14Alert{display:none!important}
+.v21-exp{border:4px solid #e67e22;text-align:center}
+.v21-exp h3{font-size:22px;color:#b9560b;margin:6px 0 4px}
+.v21-exp .sub{font-size:13px;color:#666;margin-bottom:10px}
+.v21-ei{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center;text-align:right;border:1px solid #f3d3b4;background:#fffaf4;border-radius:12px;padding:8px;margin-bottom:8px}
+.v21-ei img,.v21-ei .ph{width:84px;height:84px;border-radius:10px;object-fit:cover;background:#f2f2f2;display:flex;align-items:center;justify-content:center;font-size:34px}
+.v21-ei b{font-size:16px;display:block}
+.v21-ei .d{font-size:13px;color:#b9560b;font-weight:700;margin-top:3px}
+.v21-ei .s{font-size:12px;color:#777;margin-top:2px}
+#v21Stock .modal{max-width:440px;text-align:center;border:4px solid #e53935}
+#v21Stock img{width:120px;height:120px;object-fit:cover;border-radius:14px;background:#f2f2f2}
+#v21Stock .nm{font-size:22px;font-weight:800;margin:8px 0}
+#v21Stock .q{font-size:17px;color:#c0392b;font-weight:700;line-height:1.6;margin-bottom:14px}
+#v21Stock .btn{font-size:18px;padding:15px}
+</style>
+<div class="modal-ov" id="v21Alerts"><div class="row" id="v21AlertRow"></div></div>
+<div class="modal-ov" id="v21Stock" style="z-index:3200"><div class="modal" id="v21StockBox"></div></div>
+<script>
+(function(){
+  const st=()=>{ try{ return localStorage; }catch(e){ return null; } };
+  const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const pday=s=>{ if(!s) return null; const m=String(s).trim().match(/^(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/); if(!m) return null; return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'); };
+  const img=p=>p&&p.image_url?`<img src="${escP(p.image_url)}" alt="" onerror="this.outerHTML='<div class=ph>📦</div>'">`:'<div class="ph">📦</div>';
+
+  // ---- one overlay that holds the online-order alert and the expiry alert side by side ----
+  const row=document.getElementById('v21AlertRow'), ov=document.getElementById('v21Alerts');
+  const ordAlert=document.getElementById('v14Alert'), ordBox=ordAlert&&ordAlert.querySelector('.modal');
+  const expBox=document.createElement('div'); expBox.className='modal v21-exp'; expBox.id='v21ExpBox'; expBox.style.display='none';
+  if(ordBox){ ordBox.style.display='none'; row.appendChild(ordBox); }
+  row.appendChild(expBox);
+  let expOpen=false;
+  function sync(){
+    const o=!!(ordAlert&&ordAlert.classList.contains('open'));
+    if(ordBox) ordBox.style.display=o?'':'none';
+    expBox.style.display=expOpen?'':'none';
+    ov.classList.toggle('open',o||expOpen);
+  }
+  if(ordAlert) new MutationObserver(sync).observe(ordAlert,{attributes:true,attributeFilter:['class']});
+
+  // ---- expired products (today, or expired in the last 7 days and still in stock) ----
+  function seenKey(){ return 'aradi_exp_seen_'+ymd(new Date()); }
+  function expList(){
+    const today=ymd(new Date()), from=new Date(); from.setDate(from.getDate()-7); const f=ymd(from);
+    const out=[];
+    (products||[]).forEach(p=>{ const d=pday(p.expire); if(!d||d>today||d<f) return;
+      if(d<today&&!(Number(p.stock)>0)) return;
+      out.push({key:'p'+p.id+'_'+d, p, d, stock:p.stock, label:p.name}); });
+    (typeof batches!=='undefined'?batches:[]).forEach(b=>{ const d=pday(b.expiry_date); if(!d||d>today||d<f) return;
+      if(b.stock!==null&&b.stock!==undefined&&!(Number(b.stock)>0)) return;
+      const p=(products||[]).find(x=>String(x.id)===String(b.product_id));
+      out.push({key:'b'+b.id+'_'+d, p, d, stock:b.stock, label:(p?p.name:'#'+b.product_id)+(b.label?' — '+b.label:'')}); });
+    let seen=[]; try{ seen=JSON.parse(st()&&st().getItem(seenKey())||'[]'); }catch(e){}
+    return out.filter(x=>!seen.includes(x.key)).sort((a,b)=>a.d<b.d?1:-1);
+  }
+  function expRender(){
+    const l=expList(); if(!l.length){ expOpen=false; sync(); return; }
+    const today=ymd(new Date());
+    const nToday=l.filter(x=>x.d===today).length;
+    expBox.innerHTML=`<div style="font-size:58px;line-height:1">⏰</div>
+      <h3>${nToday?(nToday===1?'تاریخ انقضای یک محصول امروز تمام می‌شود':'تاریخ انقضای '+nToday+' محصول امروز تمام می‌شود'):'محصول تاریخ‌گذشته در قفسه'}</h3>
+      <div class="sub">این محصولات را از قفسه بردارید یا تاریخ آن‌ها را درست کنید.</div>
+      ${l.slice(0,12).map(x=>`<div class="v21-ei">${img(x.p)}<div><b>${escP(x.label)}</b>
+        <div class="d">${x.d===today?'⚠️ امروز تمام می‌شود':'❌ منقضی شده از '+x.d}</div>
+        <div class="s">تاریخ انقضا: <span style="direction:ltr;display:inline-block">${x.d}</span>${x.stock!=null&&x.stock!==''?' · موجودی: '+escP(String(x.stock)):''}</div></div></div>`).join('')}
+      ${l.length>12?`<div class="sub">و ${l.length-12} محصول دیگر — تب «موجودی» → فیلتر انقضا</div>`:''}
+      <button class="btn btn-green btn-full" style="font-size:18px;padding:14px" onclick="v21ExpSeen()">✅ دیدم</button>
+      <button class="btn btn-sm" style="margin-top:8px;background:none;color:#888" onclick="v21ExpLater()">بعداً یادآوری کن</button>`;
+    expOpen=true; sync();
+  }
+  window.v21ExpSeen=function(){
+    let seen=[]; try{ seen=JSON.parse(st()&&st().getItem(seenKey())||'[]'); }catch(e){}
+    expList().forEach(x=>seen.push(x.key));
+    try{ st()&&st().setItem(seenKey(),JSON.stringify(seen)); }catch(e){}
+    expOpen=false; sync(); try{ focusBarcode(); }catch(e){}
+  };
+  let _later=null;
+  window.v21ExpLater=function(){ expOpen=false; sync(); clearTimeout(_later); _later=setTimeout(expRender,60*60*1000); try{ focusBarcode(); }catch(e){} };
+  window.v21ExpCheck=expRender;
+  // first check once products are loaded, then again when the day changes
+  let _day=null, _tries=0;
+  (function wait(){ if((products||[]).length||_tries++>40){ _day=ymd(new Date()); setTimeout(expRender,800); return; } setTimeout(wait,500); })();
+  setInterval(()=>{ const d=ymd(new Date()); if(_day&&d!==_day){ _day=d; expRender(); } },5*60*1000);
+
+  // ---- zero stock: ask before adding ----
+  let _pend=null;
+  window.v21StockAsk=function(p,batchId,lenient,name,stock){
+    _pend={p,batchId,lenient};
+    document.getElementById('v21StockBox').innerHTML=`${p.image_url?`<img src="${escP(p.image_url)}" alt="" onerror="this.style.display='none'">`:'<div style="font-size:70px">📦</div>'}
+      <div class="nm">${escP(name)}</div>
+      <div class="q">⚠️ موجودی این محصول در سیستم ${Number(stock)>0?'فقط '+escP(String(stock))+' عدد است':'صفر است'}.<br>آیا همین محصول را درست زده‌اید و به فروش اضافه شود؟</div>
+      <button class="btn btn-green btn-full" onclick="v21StockYes()">✅ بله، درست است — اضافه کن</button>
+      <button class="btn btn-full" style="margin-top:10px;background:#fff;color:#c0392b;border:2px solid #c0392b" onclick="v21StockNo()">✏️ نه، محصول دیگری را می‌زنم</button>`;
+    document.getElementById('v21Stock').classList.add('open');
+  };
+  window.v21OkHas=function(key){ const S=window._v21Ok; if(!S||!S.has(key)) return false; if(!(cart||[]).some(c=>c.key===key)){ S.delete(key); return false; } return true; };
+  window.v21StockYes=function(){ const x=_pend; _pend=null; document.getElementById('v21Stock').classList.remove('open');
+    if(x){ window._v21Force=true; try{ addProductToCart(x.p,x.batchId,x.lenient); } finally { window._v21Force=false; } } try{ focusBarcode(); }catch(e){} };
+  window.v21StockNo=function(){ _pend=null; document.getElementById('v21Stock').classList.remove('open'); showFlash('↩️ اضافه نشد — محصول درست را بزنید','warn'); try{ focusBarcode(); }catch(e){} };
+
+  // sales analysis: never stay empty — show the reason if something goes wrong
+  (function(){
+    if(typeof anRender!=='function') return;
+    const _r=anRender, _y=anYears;
+    anVal=function(s){ try{ return AN.measure==='amount'?saleNet(s):1; }catch(e){ return AN.measure==='amount'?(Number(s.total)||0):1; } };
+    anRender=async function(){ try{ return await _r.apply(this,arguments); }catch(e){ const b=document.getElementById('anOut'); if(b) b.innerHTML='<div class="no-data">❌ '+escP(String(e&&e.message||e))+'</div>'; console.error(e); } };
+    anYears=async function(){ try{ return await _y.apply(this,arguments); }catch(e){ const b=document.getElementById('anYears'); if(b) b.innerHTML='<div class="no-data">❌ '+escP(String(e&&e.message||e))+'</div>'; console.error(e); } };
+    const _f=anFetch;
+    anFetch=async function(from){ try{ return await _f(from); }catch(e){ throw new Error('خواندن فروش‌ها: '+(e&&e.message||e)); } };
+    // the card is filled when the tab opens; also fill it if it is already open
+    if(document.getElementById('page-reports')?.classList.contains('active')) setTimeout(anRender,500);
+  })();
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&document.getElementById('v21Stock').classList.contains('open')){ e.preventDefault(); v21StockNo(); } },true);
+})();
+</script>
+
 <!-- AZRIM credit (POS) -->
 <style id="azrimCreditCss">
 .azc{display:flex;align-items:center;justify-content:center;gap:7px;font:500 11.5px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#9A8F80;text-decoration:none;opacity:.8;direction:ltr;padding:12px 8px;letter-spacing:.01em;transition:opacity .2s}
