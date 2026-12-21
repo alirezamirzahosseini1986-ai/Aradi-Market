@@ -259,6 +259,8 @@ const T={
  newJob:['🆕 سفارش جدید!','🆕 New job!','🆕 Új megbízás!'],
  shopNote:['یادداشت فروشگاه','Shop note','Bolt megjegyzése'],
  notLinkedTg:['این تلگرام به هیچ پیکی وصل نیست. یک بار با نام کاربری و رمز وارد شوید.','This Telegram is not linked to a courier. Sign in once with username and password.','Ez a Telegram nincs futárhoz kötve. Lépjen be egyszer felhasználónévvel és jelszóval.'],
+ liveLoc:['📍 برای اینکه مشتری شما را روی نقشه ببیند، حتی وقتی گوشی قفل است: در تلگرام ربات را باز کنید ← 📎 ← Location ← «Share My Live Location» ← ۱ ساعت.','📍 So the customer sees you on the map even with a locked phone: open the bot in Telegram → 📎 → Location → «Share My Live Location» → 1 hour.','📍 Hogy az ügyfél akkor is lássa a térképen, ha zárolva van a telefon: Telegramban a bot → 📎 → Helyzet → «Élő helyzet megosztása» → 1 óra.'],
+ openBot:['📍 باز کردن ربات در تلگرام','📍 Open the bot in Telegram','📍 Bot megnyitása Telegramban'],
  gps:['📍 موقعیت شما برای فروشگاه فرستاده می‌شود تا وقتی سفارش در راه است.','📍 Your location is shared with the shop while a job is on the way.','📍 A helyzete megosztásra kerül a bolttal, amíg úton van.'],
 };
 let LANG=localStorage.getItem('cr_lang')||(((navigator.language||'').slice(0,2)==='hu')?'hu':((navigator.language||'').slice(0,2)==='en'?'en':'fa'));
@@ -361,7 +363,7 @@ async function loadJobs(first){
   let r; try{ r=await rpc('courier_jobs',{p_token:TOKEN}); }catch(e){ return; }
   const ids=new Set((r.offers||[]).map(o=>o.id));
   if(knownOffers&&!first){ const fresh=[...ids].filter(i=>!knownOffers.has(i)); if(fresh.length&&ME&&ME.online){ vib([200,100,200]); beep(); toast(t('newJob')); } }
-  knownOffers=ids; JOBS=r; render(); gpsSync();
+  knownOffers=ids; JOBS=r; render(); gpsSync(); (r.mine||[]).filter(j=>j.status==='picked'&&j.address).forEach(geoDest);
 }
 function beep(){ try{ const a=new (window.AudioContext||window.webkitAudioContext)(); const o=a.createOscillator(), g=a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value=880; g.gain.value=.15; o.start(); setTimeout(()=>{o.frequency.value=1175;},180); setTimeout(()=>{o.stop(); a.close();},420); }catch(e){} }
 
@@ -419,6 +421,7 @@ function mineCard(j){
      ${f.door?`<button class="btn out sm" onclick="takePhoto(${j.id})">${f.photo?t('retakePhoto'):t('takePhoto')}</button>${f.photo?`<img class="photoPrev" src="${f.photo}">`:''}`:''}
      <button class="btn" onclick="deliver(${j.id},this)">${t('delivered')}</button>
      <button class="btn gray sm" onclick="problem(${j.id})">${t('problemBtn')}</button>
+     <div class="offline" style="margin-top:10px;font-size:13px">${t('liveLoc')}${botLink()?`<a class="btn blue sm" style="text-decoration:none" href="${botLink()}" target="_blank" rel="noopener">${t('openBot')}</a>`:''}</div>
      <div class="muted" style="margin-top:8px;font-size:12px">${t('gps')}</div>`;
   }
   return h+'</div>';
@@ -438,6 +441,15 @@ function render(){
   const dj=document.getElementById('dJobs'); dj.classList.toggle('hidden',!offers.length); dj.textContent=offers.length;
 }
 function setM(id,m){ DLV[id].method=m; render(); }
+function botLink(){ const l=ME&&ME.tg_link; return l?l.split('?')[0]:''; }
+// map point of the full address (from this phone, once per job) → better ETA and «nearby» message for the customer
+const GEO={};
+async function geoDest(j){
+  if(GEO[j.id]||!j.address) return; GEO[j.id]=1;
+  try{ const q=encodeURIComponent(j.address.split(',')[0]+', '+(j.postcode||'')+' Budapest, Hungary');
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=hu&q='+q,{headers:{'Accept-Language':'hu'}}).then(x=>x.json());
+    if(r&&r[0]) await db.rpc('courier_dest',{p_token:TOKEN,p_job:j.id,p_lat:+r[0].lat,p_lng:+r[0].lon}); }catch(e){}
+}
 
 async function acceptJob(id,btn){
   btn.disabled=true;

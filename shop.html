@@ -6075,6 +6075,60 @@ window.AZRIM_CREDIT=function(where,pos,extra){try{
  if(where) where.insertAdjacentElement(pos||'beforeend',a); else document.body.appendChild(a);
 }catch(e){}};
 </script>
+<script>
+// ===== v22: courier tracking bubble for signed-in members («آرادی من») =====
+(function(){
+  const TXT={fa:['سفارش شما در راه است','پیک در راه فروشگاه است','بستن','تحویل شد ✅'],en:['Your order is on the way','The courier is collecting your order','Close','Delivered ✅'],hu:['A rendelése úton van','A futár átveszi a rendelést','Bezárás','Kiszállítva ✅']};
+  const lang=()=>{ const l=String((typeof currentLang!=='undefined'&&currentLang)||document.documentElement.lang||'fa').slice(0,2); return TXT[l]?l:'fa'; };
+  const css=document.createElement('style');
+  css.textContent=`#trkBub{position:fixed;z-index:9990;width:62px;height:62px;border-radius:50%;background:#1a7a4a;color:#fff;display:none;align-items:center;justify-content:center;font-size:30px;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:grab;touch-action:none;user-select:none;border:3px solid #fff}
+  #trkBub::after{content:"";position:absolute;inset:-3px;border-radius:50%;animation:trkP 1.8s infinite}
+  @keyframes trkP{0%{box-shadow:0 0 0 0 rgba(26,122,74,.55)}70%{box-shadow:0 0 0 16px rgba(26,122,74,0)}100%{box-shadow:0 0 0 0 rgba(26,122,74,0)}}
+  #trkBub small{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);background:#c9a84c;color:#fff;font-size:10px;font-weight:700;border-radius:10px;padding:1px 6px;white-space:nowrap}
+  #trkOv{position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center}
+  #trkOv.open{display:flex}
+  #trkBox{width:100%;max-width:560px;height:88vh;background:#fff;border-radius:18px 18px 0 0;overflow:hidden;position:relative}
+  #trkBox iframe{width:100%;height:100%;border:0}
+  #trkX{position:absolute;top:10px;inset-inline-start:10px;z-index:2;background:#fff;border:0;border-radius:20px;padding:6px 12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer}`;
+  document.head.appendChild(css);
+  const b=document.createElement('div'); b.id='trkBub'; b.innerHTML='🛵<small></small>'; document.body.appendChild(b);
+  const ov=document.createElement('div'); ov.id='trkOv'; ov.innerHTML='<div id="trkBox"><button id="trkX"></button><iframe id="trkIf" title="tracking"></iframe></div>'; document.body.appendChild(ov);
+  let cur=null, timer=null;
+  // position (draggable, remembered on this device)
+  function setPos(x,y){ const W=innerWidth,H=innerHeight; x=Math.max(6,Math.min(W-68,x)); y=Math.max(60,Math.min(H-140,y)); b.style.left=x+'px'; b.style.top=y+'px'; return [x,y]; }
+  let saved=null; try{ saved=JSON.parse(localStorage.getItem('aradi_trk_pos')||'null'); }catch(e){}
+  setPos(saved?saved[0]*innerWidth:innerWidth-80, saved?saved[1]*innerHeight:innerHeight-230);
+  let drag=null, moved=false;
+  b.addEventListener('pointerdown',e=>{ drag={dx:e.clientX-b.offsetLeft,dy:e.clientY-b.offsetTop,sx:e.clientX,sy:e.clientY}; moved=false; b.setPointerCapture(e.pointerId); b.style.cursor='grabbing'; });
+  b.addEventListener('pointermove',e=>{ if(!drag) return; if(Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)>6) moved=true; if(moved) setPos(e.clientX-drag.dx,e.clientY-drag.dy); });
+  b.addEventListener('pointerup',e=>{ if(!drag) return; b.style.cursor='grab'; drag=null;
+    if(moved){ try{ localStorage.setItem('aradi_trk_pos',JSON.stringify([b.offsetLeft/innerWidth,b.offsetTop/innerHeight])); }catch(e){} return; }
+    openTrack(); });
+  addEventListener('resize',()=>setPos(b.offsetLeft,b.offsetTop));
+  function openTrack(){ if(!cur) return;
+    if(!cur.track){ alert(TXT[lang()][1]); return; }
+    document.getElementById('trkX').textContent='✕ '+TXT[lang()][2];
+    const f=document.getElementById('trkIf'); const u='/track/?t='+encodeURIComponent(cur.track)+'&embed=1&l='+lang(); if(f.getAttribute('src')!==u) f.src=u;
+    ov.classList.add('open'); }
+  document.getElementById('trkX').onclick=()=>ov.classList.remove('open');
+  ov.addEventListener('click',e=>{ if(e.target===ov) ov.classList.remove('open'); });
+  function token(){ try{ return (window.AC&&AC.token)||localStorage.getItem('aradi_acct')||null; }catch(e){ return null; } }
+  async function check(){
+    const tk=token(); if(!tk||typeof db==='undefined'){ b.style.display='none'; return; }
+    let r; try{ r=await db.rpc('my_deliveries',{p_token:tk}); }catch(e){ return; }
+    if(r.error||!r.data||!r.data.ok){ b.style.display='none'; return; }
+    const items=(r.data.items||[]).filter(x=>x.status!=='delivered'); const done=(r.data.items||[]).find(x=>x.status==='delivered');
+    cur=items[0]||null;
+    if(!cur){ b.style.display='none'; if(done&&ov.classList.contains('open')) return; return; }
+    b.querySelector('small').textContent=cur.track?TXT[lang()][0]:TXT[lang()][1];
+    b.title=b.querySelector('small').textContent; b.style.display='flex';
+  }
+  setTimeout(check,2500); timer=setInterval(()=>{ if(!document.hidden) check(); },45000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) check(); });
+  window.aradiTrackCheck=check;
+})();
+</script>
+
 <script>window.AZRIM_SRC='shop';(function(){var m=document.querySelector('main');AZRIM_CREDIT(m,'afterend');var c=document.getElementById('azrimCredit');if(c){c.style.padding='18px 8px 110px';}})();</script>
 
 </body>

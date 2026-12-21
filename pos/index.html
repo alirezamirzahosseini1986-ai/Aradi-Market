@@ -5134,7 +5134,7 @@ function crRender(){
   const hist=CR.board.filter(j=>['delivered','cancelled'].includes(j.status));
   const h=document.getElementById('crHist');
   if(h) h.innerHTML=hist.length?hist.map(j=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed var(--border);font-size:13px">
-      <span>🔖 ${escP(j.order_id)} — ${escP(j.courier||'—')} ${j.at_door?'📸':''}</span>
+      <span>🔖 ${escP(j.order_id)} — ${escP(j.courier||'—')} ${j.at_door?'📸':''} ${j.rating?'⭐'.repeat(j.rating):''}${j.rating_note?' «'+escP(j.rating_note)+'»':''}</span>
       <span>${(ST[j.status]||ST.offered)[0]} ${tm(j.delivered_at)} ${j.collected_amount?'· 💵 '+ft(j.collected_amount)+' ('+escP(j.pay_method||'')+')':''} ${j.has_photo?`<button class="btn btn-sm" style="background:none;border:1px solid var(--border)" onclick="crPhoto(${j.id})">📸 عکس</button>`:''}</span></div>`).join(''):'<div class="no-data">—</div>';
   crRenderList();
 }
@@ -5149,7 +5149,8 @@ function crJobCard(j){
     <div style="font-size:12px;margin-top:4px">
       ${j.status==='offered'?`فرستاده شد ${ago(j.offered_at)}${j.offer_count>1?' (بار '+j.offer_count+')':''}${j.late?' — <b style="color:var(--red)">⏰ هنوز هیچ پیکی قبول نکرده!</b>':''}`:''}
       ${j.courier?`🛵 <b>${escP(j.courier)}</b> · قبول ${tm(j.accepted_at)}${j.picked_at?' · تحویل گرفت '+tm(j.picked_at):''}${j.eta_min?' · حدود '+j.eta_min+' دقیقه':''}`:''}
-      ${j.problem?`<div style="color:var(--red);margin-top:3px">⚠️ ${escP(j.problem)}</div>`:''}</div>
+      ${j.problem?`<div style="color:var(--red);margin-top:3px">⚠️ ${escP(j.problem)}</div>`:''}
+      ${j.track?`<div style="margin-top:3px">📍 <a href="${escP(j.track)}" target="_blank">صفحهٔ ردیابی</a> · <a href="#" onclick="crCopy('${escP(j.track)}');return false">📋 کپی لینک برای مشتری</a>${j.near_sent?' · 🛵 پیام «نزدیک است» رفت':''}</div>`:''}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
       ${['offered','accepted','problem'].includes(j.status)?`<select class="fi" id="crAs${j.id}" style="padding:5px 8px;font-size:12px"><option value="">👉 دادن به پیک…</option>${opts}</select>
         <button class="btn btn-blue btn-sm" onclick="crAssign(${j.id})">ثبت</button>`:''}

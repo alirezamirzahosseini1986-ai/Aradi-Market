@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1a7a4a">
+<title>ARÁDI — پیگیری سفارش</title>
+<link rel="icon" href="/favicon-48.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--g:#1a7a4a;--gl:#e8f5ee;--gold:#c9a84c;--gray:#6c757d;--bd:#e3e6e8}
+html,body{height:100%;background:#f2f4f3;font-family:-apple-system,"Segoe UI",Tahoma,Roboto,Arial,sans-serif;color:#1d2420}
+.top{background:var(--g);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px}
+.top img{width:36px;height:36px;border-radius:10px;background:#fff}
+.top b{font-size:16px}.top small{display:block;font-size:12px;opacity:.85}
+.lang{margin-inline-start:auto;display:flex;gap:4px}
+.lang button{background:#ffffff22;color:#fff;border:0;border-radius:14px;padding:4px 9px;font-size:12px;font-weight:700;cursor:pointer}
+.lang button.sel{background:#fff;color:var(--g)}
+#map{height:46vh;min-height:260px;background:#dfe7e2}
+.embed #map{height:52vh}
+.embed .top{display:none}
+.sheet{max-width:560px;margin:-18px auto 0;position:relative;z-index:500;background:#fff;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+.eta{display:flex;align-items:center;gap:12px}
+.eta .big{font-size:30px;font-weight:800;color:var(--g);line-height:1}
+.eta .lbl{font-size:13px;color:var(--gray)}
+.cour{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px;border:1px solid var(--bd);border-radius:14px}
+.cour .ph{width:52px;height:52px;border-radius:50%;object-fit:cover;background:var(--gl);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
+.steps{display:flex;margin:16px 0 4px;gap:6px}
+.steps div{flex:1;text-align:center;font-size:11.5px;color:var(--gray)}
+.steps div i{display:block;height:6px;border-radius:6px;background:#e4e8e6;margin-bottom:6px}
+.steps div.on{color:var(--g);font-weight:700}.steps div.on i{background:var(--g)}
+.note{font-size:12.5px;color:var(--gray);margin-top:10px;line-height:1.7}
+.done{text-align:center;padding:10px 0}
+.done .ic{font-size:54px}
+.stars{display:flex;justify-content:center;gap:6px;margin:12px 0;direction:ltr}
+.stars button{font-size:34px;background:none;border:0;cursor:pointer;filter:grayscale(1);opacity:.5;transition:.15s}
+.stars button.on{filter:none;opacity:1;transform:scale(1.08)}
+textarea{width:100%;border:1.5px solid var(--bd);border-radius:10px;padding:10px;font:inherit;font-size:15px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;background:var(--g);color:#fff;font-weight:800;font-size:16px;margin-top:10px;cursor:pointer;text-decoration:none;text-align:center}
+.btn.out{background:#fff;color:var(--g);border:2px solid var(--g)}
+.bad{max-width:460px;margin:40px auto;background:#fff;border-radius:16px;padding:26px;text-align:center;line-height:1.9}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.mk{font-size:26px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.mk.c{font-size:30px;background:#fff;border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:3px solid var(--g)}
+.pulse{animation:p 1.6s infinite}@keyframes p{0%{box-shadow:0 0 0 0 rgba(26,122,74,.5)}70%{box-shadow:0 0 0 16px rgba(26,122,74,0)}100%{box-shadow:0 0 0 0 rgba(26,122,74,0)}}
+.upd{font-size:11px;color:var(--gray);text-align:center;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="top" id="top">
+  <img src="/icon-192.png" alt="">
+  <div><b>ARÁDI Market</b><small id="tSub"></small></div>
+  <div class="lang" id="lang"></div>
+</div>
+<div id="map"></div>
+<div class="sheet" id="sheet"><div class="note">…</div></div>
+<script>
+const db=supabase.createClient("https://dddzyaezhjccfpaalhpc.supabase.co","sb_publishable_8bVTyqj08oBZxdVrwHquiA_aAkIfKyu",{auth:{persistSession:false}});
+const Q=new URLSearchParams(location.search), TOK=Q.get('t')||'', EMBED=Q.get('embed')==='1';
+if(EMBED) document.documentElement.classList.add('embed');
+const T={
+ sub:['پیگیری سفارش','Order tracking','Rendelés követése'],
+ eta:['زمان تقریبی رسیدن','Estimated arrival','Várható érkezés'],min:['دقیقه','min','perc'],
+ onWay:['پیک در راه شماست','The courier is on the way','A futár úton van'],
+ toShop:['پیک در راه فروشگاه است تا سفارش شما را بگیرد','The courier is collecting your order','A futár átveszi a rendelést'],
+ waitPos:['منتظر موقعیت پیک…','Waiting for the courier\'s location…','Várjuk a futár helyzetét…'],
+ problem:['پیک با فروشگاه در تماس است. اگر سؤالی دارید با فروشگاه تماس بگیرید.','The courier is in touch with the shop. Call the shop if you have questions.','A futár egyeztet a bolttal. Kérdés esetén hívja a boltot.'],
+ courier:['پیک شما','Your courier','Futár'],
+ s1:['ثبت','Ordered','Leadva'],s2:['در راه','On the way','Úton'],s3:['تحویل','Delivered','Kiszállítva'],
+ delivered:['سفارش شما تحویل شد 💚','Your order was delivered 💚','A rendelését kiszállítottuk 💚'],
+ atDoor:['پیک سفارش را پشت در گذاشت.','The courier left the order at your door.','A futár az ajtó előtt hagyta a rendelést.'],
+ rate:['از پیک راضی بودید؟','How was the delivery?','Milyen volt a kiszállítás?'],
+ ratePh:['نظر شما (اختیاری)','Your comment (optional)','Megjegyzés (nem kötelező)'],send:['ارسال','Send','Küldés'],
+ thanks:['ممنون از نظر شما! 🙏','Thank you for your feedback! 🙏','Köszönjük a visszajelzést! 🙏'],
+ shopAgain:['🛒 خرید دوباره','🛒 Shop again','🛒 Újra vásárolok'],call:['📞 تماس با فروشگاه','📞 Call the shop','📞 Bolt hívása'],
+ bad:['این لینک پیگیری معتبر نیست یا منقضی شده است.','This tracking link is not valid or has expired.','Ez a követési link érvénytelen vagy lejárt.'],
+ updated:['به‌روزرسانی خودکار هر ۱۵ ثانیه','Updates every 15 seconds','15 másodpercenként frissül'],
+ approx:['محل تحویل روی نقشه تقریبی است.','The drop-off point on the map is approximate.','A célpont a térképen hozzávetőleges.'],
+ window:['زمان تحویل','Delivery window','Időablak'],
+ v_bike:['🚲 دوچرخه','🚲 bike','🚲 kerékpár'],v_moto:['🏍️ موتور','🏍️ motorbike','🏍️ motor'],v_car:['🚗 ماشین','🚗 car','🚗 autó'],
+};
+let LANG=Q.get('l')||localStorage.getItem('aradi_track_lang')||'', D=null, map=null, mk={}, fitted=false, stars=0, rated=false;
+const LI={fa:0,en:1,hu:2}; const t=k=>(T[k]||[k])[LI[LANG]||0];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function setLang(l){ LANG=l; try{localStorage.setItem('aradi_track_lang',l);}catch(e){} apply(); }
+function apply(){
+  document.documentElement.lang=LANG; document.documentElement.dir=LANG==='fa'?'rtl':'ltr';
+  document.getElementById('tSub').textContent=t('sub')+(D&&D.order_id?' '+D.order_id:'');
+  document.getElementById('lang').innerHTML=[['fa','فا'],['en','EN'],['hu','HU']].map(([k,n])=>`<button class="${k===LANG?'sel':''}" onclick="setLang('${k}')">${n}</button>`).join('');
+  render();
+}
+function icon(html,cls){ return L.divIcon({className:'',html:`<div class="mk ${cls||''}">${html}</div>`,iconSize:[44,44],iconAnchor:[22,22]}); }
+function initMap(){
+  if(map||!window.L) return;
+  map=L.map('map',{zoomControl:false,attributionControl:true}).setView([47.4977,19.0702],13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+}
+function place(key,ll,html,cls){
+  if(!map) return;
+  if(!ll){ if(mk[key]){ map.removeLayer(mk[key]); delete mk[key]; } return; }
+  if(mk[key]) mk[key].setLatLng(ll); else mk[key]=L.marker(ll,{icon:icon(html,cls)}).addTo(map);
+}
+function drawMap(){
+  initMap(); if(!map||!D) return;
+  const s=D.shop&&[+D.shop.lat,+D.shop.lng], d=D.dest&&[+D.dest.lat,+D.dest.lng], p=D.pos&&[+D.pos.lat,+D.pos.lng];
+  place('shop',s,'🏪'); place('dest',d,'🏠'); place('cour',p,(D.courier&&{bike:'🚲',car:'🚗'}[D.courier.vehicle])||'🛵','c pulse');
+  const pts=[p,d].filter(Boolean); if(!pts.length&&s) pts.push(s);
+  if(pts.length>1) map.fitBounds(pts,{padding:[50,50],maxZoom:16,animate:fitted}); else if(pts.length) map.setView(pts[0],15,{animate:fitted});
+  fitted=true;
+}
+function render(){
+  const el=document.getElementById('sheet');
+  if(!D) return;
+  if(!D.ok){ document.getElementById('map').style.display='none'; el.className='bad'; el.innerHTML=`<div style="font-size:44px">🔎</div><p>${t('bad')}</p><a class="btn" href="https://aradimcf.com/shop">${t('shopAgain')}</a>`; return; }
+  const st=D.status, step=st==='delivered'?3:(st==='picked'||st==='problem')?2:1;
+  const c=D.courier||{};
+  const steps=`<div class="steps">${['s1','s2','s3'].map((k,i)=>`<div class="${i<step?'on':''}"><i></i>${t(k)}</div>`).join('')}</div>`;
+  const cour=`<div class="cour">${c.photo?`<img class="ph" src="${esc(c.photo)}">`:'<div class="ph">🛵</div>'}<div><div class="lbl" style="font-size:12px;color:var(--gray)">${t('courier')}</div><b>${esc(c.name||'')}</b> <span style="font-size:13px;color:var(--gray)">${c.vehicle?t('v_'+c.vehicle):''}</span></div></div>`;
+  if(st==='delivered'){
+    el.innerHTML=`<div class="done"><div class="ic">✅</div><h2 style="margin:6px 0">${t('delivered')}</h2>${D.at_door?`<div class="note">📸 ${t('atDoor')}</div>`:''}</div>${steps}${cour}
+      ${D.rating||rated?`<div class="note" style="text-align:center;font-size:15px">${'⭐'.repeat(D.rating||stars)}<br>${t('thanks')}</div>`:
+       `<div style="text-align:center;font-weight:800;margin-top:14px">${t('rate')}</div>
+        <div class="stars">${[1,2,3,4,5].map(n=>`<button class="${n<=stars?'on':''}" onclick="pick(${n})">⭐</button>`).join('')}</div>
+        <textarea id="rNote" rows="2" placeholder="${t('ratePh')}"></textarea><button class="btn" onclick="rate()" ${stars?'':'disabled style="opacity:.5"'}>${t('send')}</button>`}
+      <a class="btn out" href="https://aradimcf.com/shop" target="_top">${t('shopAgain')}</a>`;
+    return;
+  }
+  const head=st==='accepted'?`<div class="eta"><div style="font-size:34px">🏪</div><div><b>${t('toShop')}</b></div></div>`
+    :D.eta_min?`<div class="eta"><div class="big ltr">${D.eta_min}</div><div><div class="lbl">${t('eta')} · ${t('min')}</div><b>${t('onWay')}</b></div></div>`
+    :`<div class="eta"><div style="font-size:34px">🛵</div><div><b>${t('onWay')}</b><div class="lbl">${t('waitPos')}</div></div></div>`;
+  el.className='sheet';
+  el.innerHTML=head+steps+cour+(st==='problem'?`<div class="note">⚠️ ${t('problem')}</div>`:'')
+    +(D.time_slot?`<div class="note">🕑 ${t('window')}: <span class="ltr">${esc(D.time_slot)}</span></div>`:'')
+    +(D.dest&&!D.dest.exact?`<div class="note">🏠 ${t('approx')}</div>`:'')
+    +`<a class="btn out" href="tel:+36705945722" target="_top">${t('call')}</a><div class="upd">${t('updated')}</div>`;
+}
+function pick(n){ stars=n; render(); }
+async function rate(){ if(!stars) return; const note=(document.getElementById('rNote')||{}).value||null;
+  try{ await db.rpc('track_rate',{p_token:TOK,p_stars:stars,p_note:note}); }catch(e){} rated=true; render(); }
+async function load(){
+  let r; try{ r=await db.rpc('track_info',{p_token:TOK}); }catch(e){ return; }
+  if(r.error) return;
+  const first=!D; D=r.data||{ok:false};
+  if(first&&!LANG) LANG=(D.lang&&LI[D.lang]!=null)?D.lang:((navigator.language||'').slice(0,2)==='hu'?'hu':(navigator.language||'').slice(0,2)==='en'?'en':'fa');
+  apply(); if(D.ok) drawMap();
+  try{ parent!==window&&parent.postMessage({aradiTrack:D.status||'none'},'*'); }catch(e){}
+}
+if(!LANG) LANG='fa';
+load(); setInterval(()=>{ if(!document.hidden&&D&&D.ok&&D.status!=='delivered') load(); },15000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(); });
+</script>
+<!-- AZRIM CREDIT -->
+<style id="azrimCreditCss">
+.azc{display:flex;align-items:center;justify-content:center;gap:7px;font:500 11.5px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#9A8F80;text-decoration:none;opacity:.8;direction:ltr;padding:12px 8px;letter-spacing:.01em;transition:opacity .2s}
+.azc:hover{opacity:1}
+.azc img{width:18px;height:18px;object-fit:contain;flex:none}
+.azc b{color:#C9A84C;font-weight:700;letter-spacing:.05em}
+.azc .azs{opacity:.55;margin:0 1px}
+.azc{flex-wrap:wrap;row-gap:2px}.azc span{white-space:nowrap}
+@media(max-width:520px){.azc .azs{display:none}.azc .azu{flex-basis:100%;text-align:center;opacity:.8}}
+</style>
+<script>
+window.AZRIM_CREDIT=function(where,pos,extra){try{
+ if(document.getElementById('azrimCredit'))return;
+ var a=document.createElement('a'); a.id='azrimCredit'; a.className='azc'+(extra?' '+extra:'');
+ a.href='https://www.azrimstudio.com/?utm_source=aradimcf&utm_medium=credit&utm_campaign='+(window.AZRIM_SRC||'site');
+ a.target='_blank'; a.rel='noopener'; a.title='Azrim Studio — design & web development, Budapest';
+ a.innerHTML='<img src="data:image/png;base64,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" alt="Azrim Studio">'+'<span>Powered by <b>AZRIM STUDIO</b></span><span class="azs">·</span><span class="azu">azrimstudio.com</span>';
+ if(where) where.insertAdjacentElement(pos||'beforeend',a); else document.body.appendChild(a);
+}catch(e){}};
+</script>
+<script>window.AZRIM_SRC='track';AZRIM_CREDIT(document.getElementById('sheet'),'afterend');</script>
+</body>
+</html>
