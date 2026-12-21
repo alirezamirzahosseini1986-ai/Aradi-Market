@@ -6129,6 +6129,40 @@ window.AZRIM_CREDIT=function(where,pos,extra){try{
 })();
 </script>
 
+<script>
+// ===== v23: delivery windows follow the couriers' working hours (courier_coverage) =====
+(function(){
+  let COV=null;
+  const tm=sl=>{ const h=[]; String(sl).replace(/(\d{1,2})(?::(\d{2}))?/g,(m,a,b)=>{ h.push((+a)*60+(+(b||0))); return m; }); return h; };
+  function covered(dateStr, sl){
+    if(!COV||!COV.filter) return true;
+    const iv=COV.days&&COV.days[dateStr]; if(!iv) return true;         // beyond the checked days
+    const h=tm(sl); if(!h.length) return true;
+    const s=h[0], e=h.length>1?h[1]:h[0]+60, need=Math.min(COV.min_cover||30, Math.max(1,e-s));
+    return iv.some(([f,t])=>Math.min(e,t)-Math.max(s,f)>=need);
+  }
+  window.courierCovered=covered;
+  const _sod=window.slotOpenDelivery;
+  if(typeof _sod==='function') window.slotOpenDelivery=function(d,sl){ return _sod(d,sl)&&covered(d,sl); };
+  async function load(){
+    if(typeof db==='undefined') return;
+    let r; try{ r=await db.rpc('courier_coverage',{p_days:31}); }catch(e){ return; }
+    if(r.error||!r.data) return;
+    const before=JSON.stringify(COV); COV=r.data;
+    if(before!==JSON.stringify(COV)){
+      try{ if(typeof selectedDelivery!=='undefined'&&selectedDelivery==='delivery'){
+        if(typeof renderDatePicker==='function') renderDatePicker();
+        if(typeof selectedDate!=='undefined'&&selectedDate&&typeof getAvailableDates==='function'){
+          const d=getAvailableDates().find(x=>x.dateStr===selectedDate); buildTimeSlots(d?d.slots:[]); }
+      } }catch(e){}
+    }
+  }
+  setTimeout(load,1200); setInterval(()=>{ if(!document.hidden) load(); },120000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(); });
+  window.aradiCoverageLoad=load;
+})();
+</script>
+
 <script>window.AZRIM_SRC='shop';(function(){var m=document.querySelector('main');AZRIM_CREDIT(m,'afterend');var c=document.getElementById('azrimCredit');if(c){c.style.padding='18px 8px 110px';}})();</script>
 
 </body>

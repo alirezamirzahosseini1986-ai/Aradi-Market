@@ -136,6 +136,7 @@ label.ck input{width:22px;height:22px;accent-color:var(--g)}
       <div class="card" style="margin-top:12px">
         <div class="row"><span class="ic">💵</span><div class="grow"><div class="muted" data-t="cashHeld"></div><div class="big" id="cashHeld">0 Ft</div><div class="muted" data-t="cashHeldHint"></div></div></div>
       </div>
+      <div id="goalBox"></div>
       <div class="ttl" data-t="bonuses"></div>
       <div id="bonusBox"></div>
     </section>
@@ -157,6 +158,12 @@ label.ck input{width:22px;height:22px;accent-color:var(--g)}
       <div class="card">
         <div class="muted" data-t="language"></div>
         <div class="chips" id="langSet"></div>
+      </div>
+      <div class="card">
+        <div style="font-weight:800;margin-bottom:6px" data-t="hours"></div>
+        <div class="muted" style="line-height:1.7;margin-bottom:8px" data-t="hoursHelp"></div>
+        <div id="hoursBox"></div>
+        <button class="btn sm" onclick="saveHours()" data-t="saveHours"></button>
       </div>
       <div class="card" id="tgCard">
         <div style="font-weight:800;margin-bottom:6px">📲 Telegram</div>
@@ -254,6 +261,12 @@ const T={
  installTitle:['📲 نصب روی صفحهٔ گوشی','📲 Add to home screen','📲 Kezdőképernyőre'],
  installHelp:['اندروید (Chrome): منوی ⋮ ← «Add to Home screen».<br>آیفون (Safari): دکمهٔ اشتراک ⬆️ ← «Add to Home Screen».<br>یا در تلگرام از دکمهٔ «📱 باز کردن برنامه» استفاده کنید.','Android (Chrome): menu ⋮ → «Add to Home screen».<br>iPhone (Safari): Share ⬆️ → «Add to Home Screen».<br>Or use «📱 Open the app» in Telegram.','Android (Chrome): ⋮ menü → «Hozzáadás a kezdőképernyőhöz».<br>iPhone (Safari): Megosztás ⬆️ → «Főképernyőhöz adás».<br>Vagy Telegramban: «📱 App megnyitása».'],
  logout:['خروج','Sign out','Kijelentkezés'],
+ hours:['⏰ ساعت کاری من','⏰ My working hours','⏰ Munkaidőm'],
+ hoursHelp:['روزها و ساعت‌هایی که معمولاً کار می‌کنید. مشتری‌ها در کاتالوگ فقط زمان‌هایی را می‌بینند که حداقل یک پیک کار می‌کند. امروز هم فقط وقتی حساب می‌شوید که «🟢 سر کار هستم» روشن باشد.','The days and hours you usually work. Customers only see delivery times when at least one courier works. Today you only count while «🟢 Working» is on.','Azok a napok és órák, amikor általában dolgozik. Az ügyfelek csak olyan időpontot látnak, amikor legalább egy futár dolgozik. Ma csak akkor számít, ha «🟢 Dolgozom» be van kapcsolva.'],
+ saveHours:['💾 ذخیرهٔ ساعت کاری','💾 Save hours','💾 Mentés'],saved:['ذخیره شد ✅','Saved ✅','Mentve ✅'],
+ from:['از','from','tól'],to:['تا','to','ig'],
+ d1:['دوشنبه','Monday','hétfő'],d2:['سه‌شنبه','Tuesday','kedd'],d3:['چهارشنبه','Wednesday','szerda'],d4:['پنجشنبه','Thursday','csütörtök'],d5:['جمعه','Friday','péntek'],d6:['شنبه','Saturday','szombat'],d7:['یکشنبه','Sunday','vasárnap'],
+ goals:['🎯 هدف‌های بونوس','🎯 Bonus goals','🎯 Bónuszcélok'],p_day:['امروز','today','ma'],p_week:['این هفته','this week','ezen a héten'],p_month:['این ماه','this month','ebben a hónapban'],
  navJobs:['سفارش‌ها','Jobs','Megbízások'],navMoney:['درآمد','Earnings','Bevétel'],navMsg:['پیام','Messages','Üzenetek'],navSet:['تنظیمات','Settings','Beállítások'],
  v_any:['هر وسیله','any','bármely'],v_bike:['🚲 دوچرخه','🚲 bike','🚲 kerékpár'],v_moto:['🏍️ موتور','🏍️ motorbike','🏍️ motor'],v_car:['🚗 ماشین','🚗 car','🚗 autó'],v_moto_car:['🏍️/🚗 موتور یا ماشین','🏍️/🚗 motorbike or car','🏍️/🚗 motor vagy autó'],
  newJob:['🆕 سفارش جدید!','🆕 New job!','🆕 Új megbízás!'],
@@ -277,7 +290,7 @@ function applyLang(){
   const mk=(id)=>{ const el=document.getElementById(id); if(!el) return;
     el.innerHTML=[['fa','فارسی'],['en','English'],['hu','Magyar']].map(([k,n])=>`<button class="${id==='langSet'?'chip':''} ${k===LANG?'sel':''}" onclick="setLang('${k}')">${n}</button>`).join(''); };
   mk('langLogin'); mk('langSet');
-  if(ME) { renderHeader(); render(); renderMoney(); renderTg(); }
+  if(ME) { renderHeader(); render(); renderMoney(); renderTg(); renderHours(); }
 }
 function setLang(k){ LANG=k; localStorage.setItem('cr_lang',k); applyLang(); }
 function toast(m,ms){ const d=document.createElement('div'); d.className='toast'; d.textContent=m; document.body.appendChild(d); setTimeout(()=>d.remove(),ms||2600); }
@@ -538,6 +551,33 @@ async function sendMsg(){
   try{ await rpc('courier_message_send',{p_token:TOKEN,p_body:v}); i.value=''; toast(t('sent')); await loadMsgs(); }catch(e){ showErr(e); }
 }
 
+
+// ---------- working hours ----------
+let HOURS=null;
+async function loadHours(){
+  try{ const r=await rpc('courier_shifts_get',{p_token:TOKEN}); HOURS={}; (r||[]).forEach(x=>{ HOURS[x.dow]=HOURS[x.dow]||x; }); }catch(e){ HOURS=HOURS||{}; }
+  renderHours();
+}
+function renderHours(){
+  const el=document.getElementById('hoursBox'); if(!el||!HOURS) return;
+  el.innerHTML=[1,2,3,4,5,6,7].map(d=>{ const h=HOURS[d]; return `<div style="display:flex;align-items:center;gap:8px;margin:6px 0">
+    <label class="ck" style="margin:0;min-width:120px"><input type="checkbox" id="hOn${d}" ${h?'checked':''} onchange="document.getElementById('hRow${d}').style.opacity=this.checked?1:.35"> ${t('d'+d)}</label>
+    <span id="hRow${d}" style="display:flex;gap:6px;align-items:center;opacity:${h?1:.35}"><input class="fi ltr" style="width:96px;margin:0;padding:8px" type="time" id="hF${d}" value="${h?h.from:'10:00'}"><span class="muted">–</span><input class="fi ltr" style="width:96px;margin:0;padding:8px" type="time" id="hT${d}" value="${h?h.to:'20:00'}"></span></div>`; }).join('');
+}
+async function saveHours(){
+  const p=[]; for(let d=1;d<=7;d++){ if(document.getElementById('hOn'+d).checked){ const f=document.getElementById('hF'+d).value, to=document.getElementById('hT'+d).value; if(f&&to) p.push({dow:d,from:f,to:to==='00:00'?'24:00':to}); } }
+  try{ await rpc('courier_shifts_set',{p_token:TOKEN,p:p}); toast(t('saved')); await loadHours(); }catch(e){ toast('⚠️ '+t(e.message==='SHIFTS_INPUT'?'hoursHelp':'netErr')); }
+}
+// ---------- bonus goals ----------
+async function loadGoals(){
+  let g=[]; try{ g=await rpc('courier_bonus_progress',{p_token:TOKEN}); }catch(e){}
+  const el=document.getElementById('goalBox'); if(!el) return;
+  el.innerHTML=g.length?`<div class="ttl">${t('goals')}</div>`+g.map(x=>{ const pc=Math.min(100,Math.round(100*x.done/Math.max(1,x.target)));
+    return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.title)}</b><b style="color:var(--g)">🎉 ${ft(x.amount)}</b></div>
+      <div class="muted" style="margin:4px 0">${t('p_'+x.period)}: <b>${x.done}</b> / ${x.target}</div>
+      <div style="height:10px;border-radius:10px;background:#e8ece9;overflow:hidden"><div style="height:100%;width:${pc}%;background:${pc>=100?'#c9a84c':'var(--g)'}"></div></div></div>`; }).join(''):'';
+}
+
 // ---------- settings ----------
 function renderTg(){
   if(!ME) return;
@@ -549,7 +589,7 @@ function renderTg(){
 function tab(n){
   ['Jobs','Money','Msg','Set'].forEach(k=>{ document.getElementById('t'+k).classList.toggle('hidden',k!==n); document.getElementById('n'+k).classList.toggle('act',k===n); });
   window.scrollTo({top:0});
-  if(n==='Msg') loadMsgs(); if(n==='Money') refreshMe(); if(n==='Jobs') loadJobs();
+  if(n==='Msg') loadMsgs(); if(n==='Money'){ refreshMe(); loadGoals(); } if(n==='Jobs') loadJobs(); if(n==='Set') loadHours();
 }
 
 // ---------- boot ----------

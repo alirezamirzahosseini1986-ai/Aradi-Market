@@ -5385,6 +5385,113 @@ try{ db.channel('courier-jobs').on('postgres_changes',{event:'*',schema:'public'
 })();
 </script>
 
+<script>
+// ===== v23: courier hours → catalog windows, bonus rules, courier report =====
+(function(){
+  if(!window.CR) return;
+  const page=document.getElementById('page-couriers'); if(!page) return;
+  const DAYS=['','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه','یکشنبه'];
+  const ft=n=>(Math.round(Number(n)||0)).toLocaleString()+' Ft';
+  const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  async function rq(fn,args){ const r=await db.rpc(fn,args||{}); if(r.error) throw new Error((r.error.message||'').match(/PGRST202|Could not find/)?'اول فایل aradi_courier_3.sql را در Supabase اجرا کنید.':r.error.message); return r.data; }
+  const mk=(id,title,inner)=>{ const c=document.createElement('div'); c.className='card'; c.innerHTML=`<div class="card-title">${title}</div><div id="${id}">${inner||'<div class="no-data">…</div>'}</div>`; return c; };
+  const first=page.firstElementChild;
+  page.insertBefore(mk('cr3Slots','🗓️ زمان‌های ارسال در کاتالوگ'), first.nextSibling);
+  page.appendChild(mk('cr3Rules','🎯 قانون‌های بونوس خودکار'));
+  page.appendChild(mk('cr3Report','📊 گزارش پیک‌ها'));
+
+  // ---- catalog windows ----
+  async function slots(){
+    const el=document.getElementById('cr3Slots'); let cfg, cov;
+    try{ cfg=(await rq('courier_cfg_get')).cfg; cov=await rq('courier_coverage',{p_days:7}); }catch(e){ el.innerHTML='<div class="no-data">⚠️ '+escP(e.message)+'</div>'; return; }
+    const follow=cfg.slots_follow_couriers!==false, shop=!!cfg.shop_delivers;
+    let prev='';
+    if(cov.filter){ prev='<div style="font-size:12px;margin-top:8px;line-height:1.9">'+Object.entries(cov.days).map(([d,iv])=>{ const dt=new Date(d+'T12:00:00');
+        return `<div>📅 ${dt.toLocaleDateString('fa-IR-u-ca-gregory',{weekday:'long',day:'numeric',month:'long'})}: ${iv.length?iv.map(([f,t])=>'<b style="direction:ltr;display:inline-block">'+hm(f)+'–'+hm(t)+'</b>').join('، '):'<span style="color:var(--red)">هیچ پیکی — ارسال در کاتالوگ بسته</span>'}</div>`; }).join('')+'</div>'; }
+    else prev=`<div style="font-size:12px;color:var(--gray);margin-top:8px">${shop?'🏪 فروشگاه خودش ارسال می‌کند — همهٔ بازه‌های تقویم دلیوری باز هستند.':(!follow?'خاموش است — همهٔ بازه‌های تقویم دلیوری باز هستند.':'هنوز هیچ پیکی ساعت کاری ثبت نکرده — فعلاً همهٔ بازه‌ها باز هستند. (پیک در برنامهٔ خودش ⚙️ ← «⏰ ساعت کاری من»، یا شما با دکمهٔ «⏰ ساعت کاری» روی کارت پیک)')}</div>`;
+    el.innerHTML=`<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0"><input type="checkbox" id="cr3F" ${follow?'checked':''} onchange="cr3SaveSlots()"> بازه‌های «ارسال به درب منزل» در کاتالوگ فقط وقتی نشان داده شوند که پیکی سر کار باشد (امروز: پیک روشن · روزهای بعد: ساعت کاری پیک‌ها)</label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0"><input type="checkbox" id="cr3S" ${shop?'checked':''} onchange="cr3SaveSlots()"> 🏪 فروشگاه خودش ارسال می‌کند (همهٔ بازه‌ها باز بماند، حتی اگر پیکی نیست)</label>
+      <div style="font-size:12px;color:var(--gray)">🟢 الان سر کار: <b>${cov.online_now||0}</b> پیک · این فقط بازه‌هایی را که در «🚚 تقویم دلیوری» کاتالوگ باز کرده‌اید کم می‌کند، چیزی اضافه نمی‌کند.</div>${prev}`;
+  }
+  window.cr3SaveSlots=async function(){
+    try{ await rq('courier_cfg_set',{p:{slots_follow_couriers:document.getElementById('cr3F').checked,shop_delivers:document.getElementById('cr3S').checked}}); showToast('💾 ذخیره شد','ok'); }catch(e){ alert('❌ '+e.message); }
+    slots();
+  };
+
+  // ---- courier hours (from the courier card) ----
+  window.cr3Hours=async function(id){
+    const c=(CR.couriers||[]).find(x=>x.id===id); if(!c) return; let h=[];
+    try{ h=await rq('courier_shifts_staff',{p_courier:id,p:null}); }catch(e){ alert('❌ '+e.message); return; }
+    const by={}; h.forEach(x=>{ by[x.dow]=by[x.dow]||x; });
+    document.getElementById('crModalBody').innerHTML=`<h3>⏰ ساعت کاری ${escP(c.full_name)}</h3>`+[1,2,3,4,5,6,7].map(d=>`<div style="display:flex;gap:8px;align-items:center;margin:6px 0">
+      <label style="min-width:100px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="c3On${d}" ${by[d]?'checked':''}> ${DAYS[d]}</label>
+      <input class="fi" type="time" id="c3F${d}" value="${by[d]?by[d].from:'10:00'}" style="direction:ltr"> – <input class="fi" type="time" id="c3T${d}" value="${by[d]?by[d].to:'20:00'}" style="direction:ltr"></div>`).join('')
+      +`<div class="modal-btns"><button class="btn btn-green" onclick="cr3HoursSave(${id})">💾 ذخیره</button><button class="btn btn-gray" onclick="crClose()">بستن</button></div>`;
+    document.getElementById('crModal').classList.add('open');
+  };
+  window.cr3HoursSave=async function(id){
+    const p=[]; for(let d=1;d<=7;d++){ if(document.getElementById('c3On'+d).checked){ const f=document.getElementById('c3F'+d).value, t=document.getElementById('c3T'+d).value; if(f&&t) p.push({dow:d,from:f,to:t==='00:00'?'24:00':t}); } }
+    try{ await rq('courier_shifts_staff',{p_courier:id,p}); showToast('💾 ساعت کاری ذخیره شد','ok'); crClose(); slots(); }catch(e){ alert('❌ ساعت‌ها درست نیست (پایان باید بعد از شروع باشد)'); }
+  };
+  // add the button to each courier card
+  const _rl=window.crLoad;
+  window.crLoad=async function(){ const r=await _rl.apply(this,arguments);
+    document.querySelectorAll('#crList button[onclick^="crEdit("]').forEach(b=>{ const id=+(b.getAttribute('onclick').match(/\d+/)||[0])[0];
+      if(id&&!b.parentNode.querySelector('.cr3h')){ const x=document.createElement('button'); x.className='btn btn-sm cr3h'; x.style.cssText='background:#eef0f1'; x.textContent='⏰ ساعت کاری'; x.onclick=()=>cr3Hours(id); b.insertAdjacentElement('afterend',x); } });
+    return r; };
+
+  // ---- bonus rules ----
+  const PER={day:'روزانه',week:'هفتگی',month:'ماهانه'};
+  async function rules(){
+    const el=document.getElementById('cr3Rules'); let list;
+    try{ list=await rq('courier_rules_list'); }catch(e){ el.innerHTML='<div class="no-data">⚠️ '+escP(e.message)+'</div>'; return; }
+    el.innerHTML=`<div style="font-size:12px;color:var(--gray);line-height:1.8;margin-bottom:8px">مثال: «۳۰ تحویل در ماه = ۱۰٬۰۰۰ فورینت». آخر هر دوره (روز/هفته/ماه) سیستم خودش برای هر پیکی که به هدف رسیده بونوس ثبت می‌کند و در تلگرام به او و شما خبر می‌دهد. پیک پیشرفتش را در برنامه می‌بیند.</div>`
+      +(list.length?list.map(r=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--border);border-radius:8px;padding:8px;margin-bottom:6px;${r.active?'':'opacity:.5'}">
+        <div><b>${escP(r.title)}</b><div style="font-size:12px;color:var(--gray)">${PER[r.period]} · هدف ${r.target} تحویل · ${ft(r.amount)} · تا حالا ${r.given} بار داده شده</div></div>
+        <div style="display:flex;gap:4px"><button class="btn btn-sm" style="background:#eef0f1" onclick='cr3RuleEdit(${JSON.stringify(r).replace(/'/g,"&#39;")})'>✏️</button>
+        <button class="btn btn-sm" style="background:${r.active?'var(--orange)':'var(--green)'};color:#fff" onclick='cr3RuleToggle(${JSON.stringify(r).replace(/'/g,"&#39;")})'>${r.active?'⏸ خاموش':'▶ روشن'}</button>
+        <button class="btn btn-red btn-sm" onclick="cr3RuleDel(${r.id})">🗑</button></div></div>`).join(''):'<div class="no-data">هنوز قانونی نیست</div>')
+      +`<button class="btn btn-green btn-sm" style="margin-top:6px" onclick="cr3RuleEdit()">➕ قانون جدید</button>`;
+  }
+  window.cr3RuleEdit=function(r){ r=r||{period:'month',target:30,amount:10000,active:true,title:''};
+    document.getElementById('crModalBody').innerHTML=`<h3>🎯 ${r.id?'ویرایش':'قانون جدید'} بونوس</h3>
+      <input id="c3Rt" class="fi" style="width:100%;margin-bottom:8px" placeholder="اسم (پیک می‌بیند) — مثلاً: ۳۰ تحویل در ماه" value="${escP(r.title||'')}">
+      <div style="font-size:12px;color:var(--gray)">دوره</div><select id="c3Rp" class="fi" style="width:100%;margin-bottom:8px">${Object.entries(PER).map(([k,v])=>`<option value="${k}" ${r.period===k?'selected':''}>${v}</option>`).join('')}</select>
+      <div style="font-size:12px;color:var(--gray)">تعداد تحویل لازم در این دوره</div><input id="c3Rg" class="fi" type="number" style="width:100%;margin-bottom:8px" value="${r.target||30}">
+      <div style="font-size:12px;color:var(--gray)">مبلغ بونوس (Ft)</div><input id="c3Ra" class="fi" type="number" style="width:100%;margin-bottom:8px" value="${r.amount||10000}">
+      <div class="modal-btns"><button class="btn btn-green" onclick="cr3RuleSave(${r.id||'null'},${r.active!==false})">💾 ذخیره</button><button class="btn btn-gray" onclick="crClose()">انصراف</button></div>`;
+    document.getElementById('crModal').classList.add('open'); };
+  window.cr3RuleSave=async function(id,active){
+    const p={id,title:document.getElementById('c3Rt').value.trim(),period:document.getElementById('c3Rp').value,target:+document.getElementById('c3Rg').value,amount:+document.getElementById('c3Ra').value,active};
+    try{ await rq('courier_rule_save',{p}); crClose(); showToast('🎯 ذخیره شد','ok'); }catch(e){ alert('❌ اسم، تعداد و مبلغ را درست بنویسید'); return; } rules(); };
+  window.cr3RuleToggle=async function(r){ try{ await rq('courier_rule_save',{p:Object.assign({},r,{active:!r.active})}); }catch(e){ alert('❌ '+e.message); } rules(); };
+  window.cr3RuleDel=async function(id){ if(!confirm('این قانون حذف شود؟ (بونوس‌هایی که قبلاً داده شده می‌مانند)')) return; try{ await rq('courier_rule_delete',{p_id:id}); }catch(e){ alert('❌ '+e.message); } rules(); };
+
+  // ---- report ----
+  const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  function range(k){ const n=new Date(); let a=new Date(n), b=new Date(n);
+    if(k==='week'){ const wd=(n.getDay()+6)%7; a.setDate(n.getDate()-wd); }
+    else if(k==='month'){ a=new Date(n.getFullYear(),n.getMonth(),1); }
+    else if(k==='last'){ a=new Date(n.getFullYear(),n.getMonth()-1,1); b=new Date(n.getFullYear(),n.getMonth(),0); }
+    return [iso(a),iso(b)]; }
+  window.cr3Rep=async function(k){
+    const el=document.getElementById('cr3Report'); const [a,b]=k==='custom'?[document.getElementById('c3A').value,document.getElementById('c3B').value]:range(k);
+    let rows; try{ rows=await rq('courier_report',{p_from:a,p_to:b}); }catch(e){ el.innerHTML='<div class="no-data">⚠️ '+escP(e.message)+'</div>'; return; }
+    const btn=(kk,l)=>`<button class="btn btn-sm" style="background:${kk===k?'var(--green)':'#eef0f1'};color:${kk===k?'#fff':'#333'}" onclick="cr3Rep('${kk}')">${l}</button>`;
+    el.innerHTML=`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">${btn('week','این هفته')}${btn('month','این ماه')}${btn('last','ماه قبل')}
+        <input type="date" id="c3A" class="fi" value="${a}"> تا <input type="date" id="c3B" class="fi" value="${b}"> ${btn('custom','نمایش')}</div>
+      <div style="overflow:auto"><table style="width:100%;font-size:12px;border-collapse:collapse">
+      <tr style="color:var(--gray);text-align:right"><th>پیک</th><th>تحویل</th><th>دستمزد</th><th>پول گرفته از مشتری</th><th>بونوس</th><th>⭐ امتیاز</th><th>قبول (دقیقه)</th><th>رساندن (دقیقه)</th><th>مشکل</th></tr>
+      ${rows.map(r=>`<tr style="border-top:1px solid var(--border)"><td>${escP(r.name)}${r.active?'':' ⛔'}</td><td><b>${r.delivered}</b></td><td>${ft(r.pay)}</td><td>${ft(r.collected)}</td>
+        <td>${ft(r.bonus)}${r.bonus_unpaid?`<div style="color:var(--orange)">پرداخت‌نشده: ${ft(r.bonus_unpaid)}</div>`:''}</td><td>${r.rating_avg!=null?r.rating_avg+' ('+r.ratings+')':'—'}</td>
+        <td>${r.avg_accept_min??'—'}</td><td>${r.avg_trip_min??'—'}</td><td>${r.problems||0}</td></tr>`).join('')}</table></div>`;
+  };
+
+  const _sp=showPage;
+  showPage=function(name){ const r=_sp.apply(this,arguments); if(name==='couriers'){ slots(); rules(); cr3Rep('month'); } return r; };
+})();
+</script>
+
 <script>window.AZRIM_SRC='pos';(function(){var ps=document.querySelectorAll('.page');var last=ps[ps.length-1];AZRIM_CREDIT(last,'afterend');var c=document.getElementById('azrimCredit');if(c){c.style.padding='16px 8px 18px';c.style.clear='both';}})();</script>
 
 </body>
