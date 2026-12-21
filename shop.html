@@ -4893,9 +4893,17 @@ async function dqLoadPromo(){
 })();
 
 // send postcode + map point with the order; postcode is required for delivery
+// v21: a changed order goes to order_replace (below all other wrappers, so postcode / gift card / campaign are already in p)
+const _rpcV21Base=db.rpc.bind(db);
+db.rpc=function(fn,args){
+  if((fn==='place_order'||fn==='place_order_campaign')&&args&&args.p&&window.V21EDIT){
+    return _rpcV21Base('order_replace',{p:Object.assign({},args.p,{replaces:window.V21EDIT.id,edit_key:window.V21EDIT.key,via:fn,next_key:window.V21EDIT.next})});
+  }
+  return _rpcV21Base(fn,args);
+};
 const _rpcV15=db.rpc.bind(db);
 db.rpc=function(fn,args){
-  if(fn==='place_order'&&args&&args.p&&args.p.delivery_type==='delivery'){
+  if((fn==='place_order'||fn==='place_order_campaign')&&args&&args.p&&args.p.delivery_type==='delivery'){
     const pc=dqPostcode();
     args.p.postcode=pc;
     if(DQ&&DQ.pc===pc){ args.p.lat=DQ.lat; args.p.lng=DQ.lng; }
@@ -5179,7 +5187,7 @@ updateOrderSummary=function(){
 };
 const _rpcGift=db.rpc.bind(db);
 db.rpc=function(fn,args){
-  if(fn==='place_order'&&args&&args.p){
+  if((fn==='place_order'||fn==='place_order_campaign')&&args&&args.p){
     if(appliedGift) args.p.gift_code=appliedGift.code;
   }
   return _rpcGift.apply(this,arguments);
@@ -5205,7 +5213,7 @@ submitOrder=async function(){
 const _rpcGift2=db.rpc;
 db.rpc=async function(fn,args){
   const res=await _rpcGift2.apply(this,arguments);
-  if(fn==='place_order'){
+  if(fn==='place_order'||fn==='place_order_campaign'){
     if(res&&res.data){ window.__lastGiftUsed=res.data.gift_used; window.__lastGiftLeft=res.data.gift_left; }
     if(res&&res.error&&/GIFT_/.test(String(res.error.message||''))){ appliedGift=null; const r=document.getElementById('gcResult'); if(r) r.innerHTML='<span style="color:var(--red)">❌ '+(rpcErrText(res.error)||'')+'</span>'; setTimeout(()=>{ try{ gkLbl(); }catch(e){} },0); }
   }
@@ -5717,6 +5725,336 @@ db.rpc=async function(fn,args){
   const _oom=openOrderModal; openOrderModal=function(){ declined={}; return _oom.apply(this,arguments); };
 })();
 </script>
+<!-- ===== v21: clear pickup/delivery choice, address book, edit order, full address on join ===== -->
+<style>
+#orderModal .delivery-opts{gap:12px}
+#orderModal .delivery-opt{position:relative;padding:16px 10px;border-width:2.5px;border-radius:14px;background:#fff}
+#orderModal .delivery-opt .delivery-opt-icon{font-size:34px}
+#orderModal .delivery-opt .delivery-opt-label{font-size:15px;font-weight:800;line-height:1.4}
+#orderModal .delivery-opt .delivery-opt-sub{font-size:11.5px;margin-top:4px;line-height:1.5}
+#orderModal .delivery-opts.v21-un .delivery-opt{border-color:#f0a500;animation:v21pulse 1.6s infinite}
+#orderModal .delivery-opts.v21-ch .delivery-opt:not(.selected){opacity:.55}
+#orderModal .delivery-opt.selected{box-shadow:0 0 0 3px rgba(26,122,74,.18)}
+#orderModal .delivery-opt.selected::after{content:'✓';position:absolute;top:-10px;inset-inline-end:-8px;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;font-weight:800;font-size:16px;line-height:28px;text-align:center}
+@keyframes v21pulse{0%,100%{box-shadow:0 0 0 0 rgba(240,165,0,.0)}50%{box-shadow:0 0 0 5px rgba(240,165,0,.25)}}
+#v21Q{font-size:15px;font-weight:800;color:#1a1a1a;margin:4px 0 10px}
+#v21Need{font-size:12.5px;color:#b26a00;background:#fff8e6;border-radius:8px;padding:8px 10px;margin:-2px 0 12px;font-weight:700}
+#v21Chosen{font-size:13px;font-weight:700;border-radius:10px;padding:9px 12px;margin:-2px 0 12px;background:var(--green-l);color:var(--green)}
+.v21-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.v21-chip{border:1.5px solid var(--border);background:#fff;border-radius:18px;padding:7px 12px;font-size:12.5px;cursor:pointer;font-weight:600;font-family:inherit}
+.v21-chip.on{border-color:var(--green);background:var(--green-l);color:var(--green)}
+.v21-save{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;margin:-4px 0 12px;background:#f7f9f8;border-radius:8px;padding:8px 10px}
+.v21-save input[type=text]{flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:12.5px;font-family:inherit}
+#v21EditBar{background:#fff3e0;border:1.5px solid #f0a500;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px;line-height:1.7}
+#v21EditBar button{background:none;border:none;color:#b26a00;text-decoration:underline;cursor:pointer;font-size:12px;padding:0;font-family:inherit}
+#v21Home{margin:10px 16px 0}
+#v21Home .in{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid var(--green);border-radius:12px;padding:10px 12px;font-size:13px}
+#v21Home .in b{color:var(--green)}
+#v21Home button{margin-inline-start:auto;background:var(--green);color:#fff;border:none;border-radius:9px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:12.5px;white-space:nowrap;font-family:inherit}
+#v21Confirm .box{max-width:400px;text-align:center}
+#v21Confirm .big{font-size:52px;line-height:1}
+#v21Confirm .what{font-size:19px;font-weight:800;margin:8px 0 4px}
+#v21Confirm .where{font-size:13.5px;color:#444;background:#f7f9f8;border-radius:10px;padding:10px;margin:8px 0;line-height:1.7}
+#v21Confirm .yes{width:100%;background:var(--green);color:#fff;border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:800;cursor:pointer;margin-top:8px;font-family:inherit}
+#v21Confirm .no{width:100%;background:#fff;color:#b26a00;border:1.5px solid #f0a500;border-radius:12px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px;font-family:inherit}
+.v21-err{color:var(--red);font-size:11.5px;margin-top:4px;display:none}
+</style>
+<div class="modal-ov" id="v21Confirm" style="z-index:3500"><div class="modal-box box" id="v21ConfirmBox"></div></div>
+<script>
+(function(){
+  ERR_TXT.EDIT_NOT_FOUND=['این سفارش پیدا نشد یا دیگر قابل تغییر نیست. لطفاً با فروشگاه تماس بگیرید: +36 70 594 5722','This order could not be found or can no longer be changed. Please call us: +36 70 594 5722','A rendelés nem található vagy már nem módosítható. Kérjük, hívjon: +36 70 594 5722'];
+  ERR_TXT.ORDER_NOT_NEW=['فروشگاه این سفارش را آماده کرده است و دیگر نمی‌شود آن را از اینجا تغییر داد. لطفاً تماس بگیرید: +36 70 594 5722','The shop has already prepared this order, so it can no longer be changed here. Please call us: +36 70 594 5722','Az üzlet már előkészítette a rendelést, itt már nem módosítható. Kérjük, hívjon: +36 70 594 5722'];
+  ERR_TXT.EDIT_HAS_CREDIT=['در این سفارش کد تخفیف، امتیاز، کیف پول یا کارت هدیه استفاده شده؛ برای تغییر آن لطفاً با فروشگاه تماس بگیرید: +36 70 594 5722','This order used a discount code, points, wallet or a gift card. To change it, please call us: +36 70 594 5722','Ebben a rendelésben kedvezménykód, pont, egyenleg vagy ajándékkártya szerepel. A módosításhoz hívjon: +36 70 594 5722'];
+
+  const st=()=>{ try{ return localStorage; }catch(e){ return null; } };
+  const jget=(k,d)=>{ try{ const v=st()&&st().getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } };
+  const jset=(k,v)=>{ try{ st()&&st().setItem(k,JSON.stringify(v)); }catch(e){} };
+  const rnd=()=>{ try{ const a=new Uint8Array(24); crypto.getRandomValues(a); return Array.from(a,b=>b.toString(16).padStart(2,'0')).join(''); }catch(e){ return String(Math.random()).slice(2)+String(Date.now())+String(Math.random()).slice(2); } };
+  const val=id=>(document.getElementById(id)?.value||'').trim();
+  const SHOP_ADDR='Balázs Béla u. 39, 1094 Budapest';
+  const roman=n=>['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI','XXII','XXIII'][Number(n)]||n;
+
+  // ============ 1) pickup or delivery: always an explicit choice ============
+  const V21={chosen:false, addrMode:null};
+  window.V21=V21;
+  function delivTexts(){
+    const set=(id,t)=>{ const e=document.getElementById(id); if(e) e.textContent=t; };
+    set('deliveryLabel',''); const dl=document.getElementById('deliveryLabel'); if(dl) dl.style.display='none';
+    set('pickupLabel',L3('خودم از فروشگاه می‌گیرم','I pick it up at the shop','Én veszem át az üzletben'));
+    set('pickupSub',L3('Balázs Béla u. 39 — رایگان','Balázs Béla u. 39 — free','Balázs Béla u. 39 — ingyenes'));
+    set('delivLabel',L3('برایم بفرستید (ارسال به آدرس)','Deliver to my address','Kérem kiszállítani'));
+    const ds=document.getElementById('delivSub'); if(ds) ds.textContent=L3('پیک سفارش را به آدرس شما می‌آورد · + هزینهٔ ارسال','A courier brings it to your door · + delivery fee','Futár hozza házhoz · + szállítási díj');
+    let q=document.getElementById('v21Q'); const opts=document.querySelector('#orderModal .delivery-opts');
+    if(!q&&opts){ q=document.createElement('div'); q.id='v21Q'; opts.parentNode.insertBefore(q,opts); }
+    if(q) q.textContent='1️⃣ '+L3('سفارش را چطور تحویل می‌گیرید؟','How do you want to receive your order?','Hogyan szeretné megkapni a rendelést?');
+    delivState();
+  }
+  function delivState(){
+    const opts=document.querySelector('#orderModal .delivery-opts'); if(!opts) return;
+    let need=document.getElementById('v21Need'), ch=document.getElementById('v21Chosen');
+    if(!need){ need=document.createElement('div'); need.id='v21Need'; opts.parentNode.insertBefore(need,opts.nextSibling); }
+    if(!ch){ ch=document.createElement('div'); ch.id='v21Chosen'; need.parentNode.insertBefore(ch,need.nextSibling); }
+    opts.classList.toggle('v21-un',!V21.chosen); opts.classList.toggle('v21-ch',V21.chosen);
+    need.style.display=V21.chosen?'none':'block';
+    need.textContent='👆 '+L3('لطفاً یکی را انتخاب کنید.','Please choose one.','Kérjük, válasszon egyet.');
+    ch.style.display=V21.chosen?'block':'none';
+    if(V21.chosen) ch.textContent=selectedDelivery==='delivery'
+      ? '🚚 '+L3('سفارش به آدرس شما فرستاده می‌شود.','Your order will be delivered to your address.','A rendelést kiszállítjuk a címére.')
+      : '🏪 '+L3('شما خودتان سفارش را از فروشگاه می‌گیرید ('+SHOP_ADDR+').','You collect the order yourself at the shop ('+SHOP_ADDR+').','Ön veszi át a rendelést az üzletben ('+SHOP_ADDR+').');
+    if(!V21.chosen){ document.getElementById('opt-pickup')?.classList.remove('selected'); document.getElementById('opt-delivery')?.classList.remove('selected'); }
+    const time=document.getElementById('timeLabel')?.closest('.form-group'); if(time) time.style.display=V21.chosen?'':'none';
+    const df=document.getElementById('deliveryFields'); if(df&&!V21.chosen) df.style.display='none';
+    const b=document.getElementById('submitOrderBtn');
+    if(b) b.textContent=!V21.chosen?'✅ '+L3('ثبت سفارش','Place order','Rendelés leadása')
+      : selectedDelivery==='delivery'?'✅ '+L3('ثبت سفارش — ارسال به آدرس من','Place order — deliver to me','Rendelés — kiszállítással')
+      : '✅ '+L3('ثبت سفارش — خودم از فروشگاه می‌گیرم','Place order — I pick it up','Rendelés — üzleti átvétellel');
+  }
+  const _sel=selectDelivery;
+  selectDelivery=function(type){ V21.chosen=true; const r=_sel.apply(this,arguments); delivState(); if(type==='delivery') addrInit(); return r; };
+  const _oom=openOrderModal;
+  openOrderModal=function(){
+    const wasOpen=document.getElementById('orderModal')?.classList.contains('open');
+    const r=_oom.apply(this,arguments);
+    if(!wasOpen&&!V21EDIT) V21.chosen=false;
+    delivTexts(); editBar(); if(V21.chosen&&selectedDelivery==='delivery') addrInit();
+    return r; };
+  const _sl=window.setLang;
+  if(typeof _sl==='function') window.setLang=function(){ const r=_sl.apply(this,arguments); try{ delivTexts(); editBar(); if(V21.chosen&&selectedDelivery==='delivery') addrInit(true); homeBar(); }catch(e){} return r; };
+
+  // ============ 2) address book (other address, named addresses) ============
+  function book(){ return jget('aradi_addrs',[]).filter(a=>a&&a.addr); }
+  function myAddr(){ try{ if(typeof AC==='object'&&AC&&AC.me&&AC.me.address) return {label:L3('آدرس من','My address','Saját cím'),addr:AC.me.address,pc:AC.me.postcode||'',district:AC.me.district||'',mine:true}; }catch(e){} return null; }
+  function cleanAddr(a){ return String(a||'').replace(/,\s*\d{4}(,\s*District\s+\w+)?\s*$/i,'').replace(/,\s*District\s+\w+\s*$/i,'').trim(); }
+  function fillAddr(a){
+    const ad=document.getElementById('oAddress'), pc=document.getElementById('oPostcode'), d=document.getElementById('oDistrict');
+    if(ad) ad.value=a?cleanAddr(a.addr):''; if(pc) pc.value=a&&a.pc?a.pc:''; if(d) d.value=a&&a.district?String(a.district):'';
+    const rc=document.getElementById('v21Recv'); if(rc) rc.value=a&&a.recv?a.recv:'';
+    if(pc) pc.dispatchEvent(new Event('input',{bubbles:true})); try{ updateDeliveryCost(); }catch(e){} try{ dqSchedule(); }catch(e){}
+  }
+  function addrInit(keep){
+    const df=document.getElementById('deliveryFields'); if(!df) return;
+    let wrap=document.getElementById('v21Addr');
+    if(!wrap){ wrap=document.createElement('div'); wrap.id='v21Addr'; df.insertBefore(wrap,df.firstChild); }
+    const list=[], m=myAddr(); if(m) list.push(m); book().forEach(b=>{ if(!m||cleanAddr(b.addr)!==cleanAddr(m.addr)) list.push(b); });
+    if(!keep&&V21.addrMode===null){ V21.addrMode=list.length?0:'new'; if(list.length&&!val('oAddress')) fillAddr(list[0]); else if(list.length){ const i=list.findIndex(a=>cleanAddr(a.addr)===cleanAddr(val('oAddress'))); V21.addrMode=i>=0?i:'new'; } }
+    const chips=list.length?`<div style="font-size:13px;font-weight:700;margin-bottom:6px">📍 ${L3('به کدام آدرس بفرستیم؟','Which address should we deliver to?','Melyik címre szállítsunk?')}</div><div class="v21-chips">`+
+      list.map((a,i)=>`<button type="button" class="v21-chip ${V21.addrMode===i?'on':''}" onclick="v21PickAddr(${i})">${a.mine?'🏠':'📍'} ${escH(a.label||cleanAddr(a.addr).slice(0,18))}</button>`).join('')+
+      `<button type="button" class="v21-chip ${V21.addrMode==='new'?'on':''}" onclick="v21PickAddr('new')">➕ ${L3('آدرس دیگر','Another address','Másik cím')}</button></div>`:'';
+    const isSaved=V21.addrMode!=='new'&&list.length;
+    wrap.innerHTML=chips;
+    window._v21List=list;
+    let sv=document.getElementById('v21Save');
+    const ad=document.getElementById('oAddress')?.closest('.form-group');
+    let rg=document.getElementById('v21RecvG');
+    if(!rg&&ad){ rg=document.createElement('div'); rg.className='form-group'; rg.id='v21RecvG'; ad.parentNode.insertBefore(rg,ad.nextSibling); }
+    if(rg){ const keepV=(document.getElementById('v21Recv')||{}).value||''; rg.innerHTML=`<label style="font-size:12px;font-weight:600">${L3('👤 گیرنده (اگر کس دیگری سفارش را تحویل می‌گیرد — نام و تلفن)','👤 Recipient (if someone else receives it — name and phone)','👤 Átvevő (ha más veszi át — név és telefon)')}</label><input type="text" id="v21Recv" placeholder="${L3('اختیاری','optional','nem kötelező')}">`; document.getElementById('v21Recv').value=keepV; }
+    if(!sv&&rg){ sv=document.createElement('div'); sv.id='v21Save'; sv.className='v21-save'; rg.parentNode.insertBefore(sv,rg.nextSibling); }
+    if(sv){ sv.style.display=isSaved?'none':'flex';
+      sv.innerHTML=`<label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="v21SaveChk" ${list.length?'':'checked'}> 💾 ${L3('این آدرس را ذخیره کن با اسم:','Save this address as:','Cím mentése ezen a néven:')}</label><input type="text" id="v21SaveName" placeholder="${L3('مثلاً: خانه، محل کار، خانهٔ دوستم','e.g. Home, Work, My friend\'s','pl. Otthon, Munkahely, Barátom')}">`; }
+    const al=document.getElementById('addrLabel'); if(al) al.textContent=L3('آدرس کامل (خیابان، پلاک، زنگ، طبقه) *','Full address (street, number, bell, floor) *','Teljes cím (utca, házszám, csengő, emelet) *');
+  }
+  window.v21PickAddr=function(i){
+    V21.addrMode=i;
+    if(i==='new') fillAddr(null); else fillAddr((window._v21List||[])[i]);
+    addrInit(true);
+    if(i==='new') setTimeout(()=>document.getElementById('oPostcode')?.focus(),50);
+  };
+  function saveAddrAfterOrder(){
+    if(selectedDelivery!=='delivery'||V21.addrMode!=='new'&&(window._v21List||[]).length) return;
+    if(!document.getElementById('v21SaveChk')?.checked) return;
+    const addr=val('oAddress'); if(addr.length<5) return;
+    const label=val('v21SaveName')||L3('آدرس','Address','Cím')+' '+(book().length+1);
+    const b=book().filter(x=>cleanAddr(x.addr).toLowerCase()!==cleanAddr(addr).toLowerCase());
+    b.unshift({label,addr:cleanAddr(addr),pc:(val('oPostcode')||'').replace(/\D/g,''),district:val('oDistrict'),recv:val('v21Recv')});
+    jset('aradi_addrs',b.slice(0,8));
+  }
+
+  // ============ 3) order editing ============
+  window.V21EDIT=null;
+  function myOrders(){ const now=Date.now(); return jget('aradi_my_orders',[]).filter(o=>o&&o.id&&o.key&&now-(o.t||0)<4*864e5); }
+  function rememberOrder(id,key,phone){ const l=myOrders().filter(o=>o.id!==id); l.unshift({id,key,phone,t:Date.now()}); jset('aradi_my_orders',l.slice(0,5)); }
+  function forgetOrder(id){ jset('aradi_my_orders',myOrders().filter(o=>o.id!==id)); }
+  function editBar(){
+    const f=document.getElementById('orderForm'); if(!f) return; let b=document.getElementById('v21EditBar');
+    if(!V21EDIT){ if(b) b.remove(); return; }
+    if(!b){ b=document.createElement('div'); b.id='v21EditBar'; const t=document.getElementById('orderTitle'); t.parentNode.insertBefore(b,t.nextSibling); }
+    b.innerHTML=`✏️ <b>${L3('تغییر سفارش','Changing order','Rendelés módosítása')} <span dir="ltr">${escH(V21EDIT.id)}</span></b><br>${L3('سبد و اطلاعات را عوض کنید و «ثبت سفارش» را بزنید. سفارش قبلی لغو و این سفارش جایگزین آن می‌شود؛ فروشگاه هم خبردار می‌شود.','Change the basket and details, then tap «Place order». The old order is cancelled and replaced by this one; the shop is notified.','Módosítsa a kosarat és az adatokat, majd nyomja meg a «Rendelés» gombot. A régi rendelést töröljük és ez lép a helyére; az üzlet értesítést kap.')}<br><button type="button" onclick="v21EditStop()">${L3('انصراف از تغییر (سفارش قبلی سر جایش می‌ماند)','Stop changing (the old order stays)','Mégsem (a régi rendelés marad)')}</button>`;
+  }
+  window.v21EditStop=function(){ V21EDIT=null; editBar(); };
+  window.v21EditStart=async function(id){
+    const o=myOrders().find(x=>x.id===id); if(!o) return;
+    let r; try{ r=await db.rpc('order_edit_get',{p_order:id,p_key:o.key}); }catch(e){ r={error:e}; }
+    if(r.error||!r.data){ alert(rpcErrText(r.error)||L3('اتصال برقرار نشد، دوباره امتحان کنید.','Connection failed, please try again.','Kapcsolati hiba, próbálja újra.')); return; }
+    const d=r.data;
+    if(!d.ok){ forgetOrder(id); homeBar(); alert(L3(...ERR_TXT.EDIT_NOT_FOUND)); return; }
+    if(d.block){ alert(L3(...(ERR_TXT[d.block]||ERR_TXT.EDIT_NOT_FOUND))); if(d.block==='ORDER_NOT_NEW'){ forgetOrder(id); homeBar(); } return; }
+    const miss=[];
+    cart=[];
+    (d.items||[]).forEach(it=>{
+      if(it.gift||/^🎁/.test(String(it.name||''))) return;
+      const p=products.find(x=>String(x.id)===String(it.id));
+      if(!p||isOut(p)){ miss.push(it.name); return; }
+      const max=availableQty(p), q=Math.max(1,Math.min(Number(it.qty)||1,max==null?999:max));
+      cart.push({id:p.id,name:p.name,price:getEffectivePrice(p),orig_price:p.price,qty:q,image_url:p.image_url,cats:p._cats});
+    });
+    V21EDIT={id,key:o.key,next:rnd(),phone:d.phone};
+    renderCart(); try{ updateCartBadge(); }catch(e){}
+    try{ document.getElementById('cartPanel')?.classList.remove('open'); document.getElementById('cartOverlay')?.classList.remove('open'); }catch(e){}
+    openOrderModal();
+    const set=(k,v)=>{ const e=document.getElementById(k); if(e&&v!=null) e.value=v; };
+    set('oName',d.customer_name); set('oPhone',d.phone);
+    set('oNote',String(d.note||'').replace(/✏️ جایگزین سفارش \S+\s*/g,'').replace(/\[✏️[^\]]*\]\s*(→\s*\S+)?/g,'').trim());
+    if(d.payment_method){ try{ selectPayment(d.payment_method); }catch(e){} }
+    if(d.delivery_type==='delivery'){
+      V21.addrMode='new'; selectDelivery('delivery');
+      fillAddr({addr:d.address,pc:d.postcode||'',district:d.district||''}); addrInit(true);
+      const i=(window._v21List||[]).findIndex(a=>cleanAddr(a.addr)===cleanAddr(d.address)); if(i>=0){ V21.addrMode=i; addrInit(true); }
+    } else if(d.delivery_type==='pickup'){ selectDelivery('pickup'); }
+    delivState(); editBar(); updateOrderSummary();
+    if(miss.length) alert(L3('این محصولات دیگر موجود نیستند و از سبد برداشته شدند: ','These items are no longer available and were removed: ','Ezek a termékek már nem kaphatók, kikerültek a kosárból: ')+miss.join('، '));
+  };
+  function homeBar(){
+    const l=myOrders(); let h=document.getElementById('v21Home');
+    if(!l.length){ if(h) h.remove(); return; }
+    const anchor=document.querySelector('.cats-wrap'); if(!anchor) return;
+    if(!h){ h=document.createElement('div'); h.id='v21Home'; anchor.parentNode.insertBefore(h,anchor); }
+    const o=l[0];
+    h.innerHTML=`<div class="in"><span style="font-size:22px">📦</span><span>${L3('سفارش شما','Your order','Rendelése')} <b dir="ltr">${escH(o.id)}</b> ${L3('ثبت شده است.','is placed.','rögzítve.')}<br><small style="color:var(--gray)">${L3('تا وقتی فروشگاه آن را آماده نکرده، می‌توانید آن را تغییر دهید.','You can change it until the shop prepares it.','Amíg az üzlet nem készíti elő, módosíthatja.')}</small></span><button type="button" onclick="v21EditStart('${escH(o.id)}')">✏️ ${L3('تغییر سفارش','Change order','Módosítás')}</button></div>`;
+  }
+  async function homeCheck(){
+    const l=myOrders(); if(!l.length){ homeBar(); return; }
+    for(const o of l){ let r; try{ r=await db.rpc('order_edit_get',{p_order:o.id,p_key:o.key}); }catch(e){ r={error:e}; }
+      if(r.error) return homeBar();
+      if(!r.data||!r.data.ok||r.data.block) forgetOrder(o.id); }
+    homeBar();
+  }
+  setTimeout(homeCheck,1500);
+
+  // remember the order id of a successful send (outermost wrapper sees 'place_order')
+  const _rpc=db.rpc.bind(db);
+  db.rpc=function(fn,args){
+    if(fn==='place_order'&&args&&args.p){
+      const p=args.p;
+      if(p.delivery_type==='delivery'){
+        const rc=val('v21Recv'), lab=(V21.addrMode!=='new'&&window._v21List&&window._v21List[V21.addrMode])?window._v21List[V21.addrMode].label:val('v21SaveName');
+        const extra=(lab?'📍 '+lab+(rc?' — ':''):'')+(rc?'👤 گیرنده: '+rc:'');
+        if(extra){ p.note=(extra+(p.note?' | '+p.note:'')).slice(0,500);
+          if(p.telegram_text&&p.telegram_text.includes('{TOTALS}')) p.telegram_text=p.telegram_text.replace('{TOTALS}',extra+'\n{TOTALS}'); }
+      }
+      return Promise.resolve(_rpc(fn,args)).then(res=>{ if(res&&res.data&&res.data.order_id) window.__v21Last={id:res.data.order_id,phone:p.phone,replaced:res.data.replaced||null}; return res; });
+    }
+    return _rpc(fn,args);
+  };
+
+  // submit: explicit choice + a clear confirmation
+  let _okConfirm=false;
+  const _sub=submitOrder;
+  submitOrder=async function(){
+    if(!V21.chosen){
+      alert(L3('لطفاً اول انتخاب کنید: «برایم بفرستید» یا «خودم از فروشگاه می‌گیرم».','Please choose first: «Deliver to my address» or «I pick it up at the shop».','Kérjük, előbb válasszon: kiszállítás vagy üzleti átvétel.'));
+      document.getElementById('v21Q')?.scrollIntoView({behavior:'smooth',block:'center'}); return;
+    }
+    if(!_okConfirm){ showConfirm(); return; }
+    _okConfirm=false;
+    window.__v21Last=null;
+    const edit=V21EDIT;
+    const r=await _sub.apply(this,arguments);
+    const ok=document.getElementById('orderSuccess'), last=window.__v21Last;
+    if(ok&&ok.style.display==='block'&&last&&last.id){
+      saveAddrAfterOrder(); V21.addrMode=null;
+      if(edit&&last.replaced){ forgetOrder(edit.id); rememberOrder(last.id,edit.next,last.phone); V21EDIT=null; editBar(); successEdit(last); }
+      else { const key=rnd(); let k; try{ k=await db.rpc('order_set_key',{p_order:last.id,p_phone:last.phone,p_key:key}); }catch(e){ k={error:e}; }
+        if(!k.error&&k.data===true){ rememberOrder(last.id,key,last.phone); successEdit(last); } }
+      homeBar();
+    }
+    return r;
+  };
+  function successEdit(last){
+    const ex=document.getElementById('successExtra'); if(!ex) return;
+    ex.insertAdjacentHTML('beforeend',`<div style="margin-top:12px;font-size:12.5px;color:#555;line-height:1.7">${last.replaced?'✏️ '+L3('سفارش قبلی','The old order','A korábbi rendelés')+' <b dir="ltr">'+escH(last.replaced)+'</b> '+L3('لغو شد و فروشگاه خبردار شد.','was cancelled and the shop was notified.','törölve, az üzletet értesítettük.')+'<br>':''}${L3('اگر چیزی را می‌خواهید عوض کنید (محصولات، تعداد، ارسال یا تحویل از فروشگاه):','Want to change something (items, amounts, delivery or pickup)?','Szeretne valamit módosítani (termékek, mennyiség, szállítás/átvétel)?')}</div>
+      <button type="button" onclick="closeOrderModal();v21EditStart('${escH(last.id)}')" style="display:block;width:100%;margin-top:6px;background:#fff;color:#b26a00;border:1.5px solid #f0a500;padding:10px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">✏️ ${L3('تغییر سفارش','Change order','Rendelés módosítása')}</button>`);
+  }
+  function showConfirm(){
+    const dlv=selectedDelivery==='delivery';
+    const pc=(val('oPostcode')||'').replace(/\D/g,''), ad=cleanAddr(val('oAddress')), d=val('oDistrict');
+    const where=dlv?`${escH(ad||'—')}${pc?', '+pc:''}${d&&d!=='out'?' — District '+roman(d):''}${val('v21Recv')?'<br>👤 '+escH(val('v21Recv')):''}`
+      :`ARÁDI Market<br>${SHOP_ADDR}`;
+    const when=(typeof selectedDate!=='undefined'&&selectedDate?selectedDate:'')+(typeof selectedSlot!=='undefined'&&selectedSlot?' · '+selectedSlot:'');
+    document.getElementById('v21ConfirmBox').innerHTML=`<div class="big">${dlv?'🚚':'🏪'}</div>
+      <div class="what">${dlv?L3('سفارش برایتان فرستاده می‌شود','We deliver to you','Kiszállítjuk Önnek'):L3('خودتان از فروشگاه می‌گیرید','You pick it up at the shop','Ön veszi át az üzletben')}</div>
+      <div class="where">${dlv?'📍 ':'📍 '}${where}${when?'<br>🕐 '+escH(when):''}</div>
+      <div style="font-size:13px;color:#555">${L3('درست است؟','Is this correct?','Így helyes?')}</div>
+      <button class="yes" type="button" onclick="v21ConfirmYes()">✅ ${L3('بله، درست است — ثبت شود','Yes, correct — place the order','Igen, helyes — rendelés leadása')}</button>
+      <button class="no" type="button" onclick="v21ConfirmNo()">🔄 ${dlv?L3('نه، خودم از فروشگاه می‌گیرم','No, I will pick it up','Nem, inkább átveszem'):L3('نه، می‌خواهم برایم فرستاده شود','No, please deliver it','Nem, kérem kiszállítani')}</button>
+      <button type="button" onclick="document.getElementById('v21Confirm').classList.remove('open')" style="background:none;border:none;color:var(--gray);margin-top:8px;cursor:pointer;font-size:12.5px;font-family:inherit">${L3('برگشت به فرم','Back to the form','Vissza az űrlaphoz')}</button>`;
+    document.getElementById('v21Confirm').classList.add('open');
+  }
+  window.v21ConfirmYes=function(){ document.getElementById('v21Confirm').classList.remove('open'); _okConfirm=true; submitOrder(); };
+  window.v21ConfirmNo=function(){ document.getElementById('v21Confirm').classList.remove('open');
+    selectDelivery(selectedDelivery==='delivery'?'pickup':'delivery');
+    setTimeout(()=>document.getElementById('v21Q')?.scrollIntoView({behavior:'smooth',block:'start'}),60); };
+
+  // ============ 4) club sign-up: full address is required ============
+  const _olm=openLoyaltyModal;
+  openLoyaltyModal=function(){
+    const r=_olm.apply(this,arguments);
+    try{
+      const a=document.getElementById('lyAddr'); if(!a) return r;
+      const g=a.closest('.form-group')||a.parentNode;
+      const IN=a.getAttribute('style')||'';
+      g.style.gridColumn='1 / -1';
+      g.innerHTML=`<label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">📍 ${L3('آدرس کامل *','Full address *','Teljes cím *')}</label>
+        <div style="display:grid;grid-template-columns:96px 1fr;gap:8px">
+          <input type="text" id="lyPc" inputmode="numeric" maxlength="4" placeholder="${L3('کد پستی','Postcode','Irsz.')}" style="${IN};direction:ltr;text-align:center">
+          <input type="text" id="lyStreet" placeholder="${L3('خیابان و پلاک، زنگ، طبقه','Street and number, bell, floor','Utca, házszám, csengő, emelet')}" style="${IN};direction:ltr">
+        </div>
+        <div id="lyCityTxt" style="font-size:11.5px;color:var(--gray);margin-top:4px">${L3('مثال: 1094 — Balázs Béla utca 39, 2/5','Example: 1094 — Balázs Béla utca 39, 2/5','Példa: 1094 — Balázs Béla utca 39, 2/5')}</div>
+        <div class="v21-err" id="lyAddrErr"></div>
+        <input type="hidden" id="lyAddr">`;
+      const pc=document.getElementById('lyPc');
+      try{ const s=localStorage.getItem('aradi_pc'); if(s&&!pc.value) pc.value=s; }catch(e){}
+      const city=()=>{ const v=pc.value.replace(/\D/g,'').slice(0,4); pc.value=v; const t=document.getElementById('lyCityTxt');
+        if(/^1\d{3}$/.test(v)){ const d=parseInt(v.slice(1,3),10); t.textContent='📍 Budapest'+(d>=1&&d<=23?', District '+roman(d):''); } };
+      pc.addEventListener('input',city); city();
+    }catch(e){}
+    return r;
+  };
+  function lyAddrCheck(){
+    const pc=val('lyPc').replace(/\D/g,''), s=val('lyStreet'), err=document.getElementById('lyAddrErr');
+    let m='';
+    if(!/^\d{4}$/.test(pc)) m=L3('کد پستی ۴ رقمی را بنویسید (مثلاً 1094).','Enter the 4-digit postcode (e.g. 1094).','Adja meg a 4 jegyű irányítószámot (pl. 1094).');
+    else if(s.length<6||!/\d/.test(s)||!/[A-Za-zÀ-ɏ\u0600-\u06FF]{3,}/.test(s)||/^\s*(budapest|bp\.?)\s*[,\-]?\s*((district|ker(ület)?)\s*\w*)?\s*\.?\s*$/i.test(s))
+      m=L3('لطفاً آدرس کامل را بنویسید: نام خیابان و شمارهٔ پلاک (فقط نام شهر یا منطقه کافی نیست).','Please enter your full address: street name and house number (a city or district alone is not enough).','Kérjük, a teljes címet adja meg: utca és házszám (a város vagy kerület nem elég).');
+    if(err){ err.textContent=m; err.style.display=m?'block':'none'; }
+    if(m) return null;
+    let city=pc[0]==='1'?'Budapest':''; const d=pc[0]==='1'?parseInt(pc.slice(1,3),10):0;
+    if(city&&d>=1&&d<=23) city+=', District '+roman(d);
+    return {pc, street:s, district:city&&d>=1&&d<=23?String(d):'', full:s+', '+pc+(city?' '+city:'')};
+  }
+  const _jlc=joinLoyaltyClub;
+  joinLoyaltyClub=async function(){
+    if(document.getElementById('lyPc')){
+      const name=val('lyName'), phone=val('lyPhone'), email=val('lyEmail'), birth=val('lyBirth');
+      const a=lyAddrCheck();
+      if(!a){ if(name&&phone&&email&&birth){ alert(document.getElementById('lyAddrErr').textContent); } else if(!name||!phone||!email||!birth){ /* the original message comes first */ return _jlc.apply(this,arguments); }
+        document.getElementById('lyStreet')?.focus(); return; }
+      document.getElementById('lyAddr').value=a.full;
+      window.__v21JoinAddr={phone,address:a.street,postcode:a.pc,district:a.district};
+      try{ localStorage.setItem('aradi_pc',a.pc); }catch(e){}
+    }
+    return _jlc.apply(this,arguments);
+  };
+  const _rpc2=db.rpc.bind(db);
+  db.rpc=function(fn,args){
+    const pr=_rpc2(fn,args);
+    if(fn==='join_club'&&window.__v21JoinAddr){ const ja=window.__v21JoinAddr; window.__v21JoinAddr=null;
+      return Promise.resolve(pr).then(async r=>{ if(r&&!r.error&&r.data){ try{ await _rpc2('join_address',{p:ja}); }catch(e){}
+        const b=book(); if(!b.length) jset('aradi_addrs',[{label:L3('خانه','Home','Otthon'),addr:ja.address,pc:ja.postcode,district:ja.district}]); } return r; }); }
+    return pr;
+  };
+})();
+</script>
+
 <!-- AZRIM credit (catalog) -->
 <style id="azrimCreditCss">
 .azc{display:flex;align-items:center;justify-content:center;gap:7px;font:500 11.5px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#9A8F80;text-decoration:none;opacity:.8;direction:ltr;padding:12px 8px;letter-spacing:.01em;transition:opacity .2s}
