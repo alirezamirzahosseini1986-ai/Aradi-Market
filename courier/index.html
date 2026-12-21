@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1a7a4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ARÁDI پیک">
+<title>ARÁDI — پیک</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="/favicon-48.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://telegram.org/js/telegram-web-app.js" async></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--g:#1a7a4a;--gl:#e8f5ee;--gd:#0f5a35;--r:#c0392b;--rl:#fdecea;--o:#e67e22;--ol:#fff4e0;--b:#2980b9;--bl:#eaf4fb;--gray:#6c757d;--bd:#e3e6e8;--bg:#f2f4f3}
+html,body{background:var(--bg);font-family:-apple-system,"Segoe UI",Tahoma,Roboto,Arial,sans-serif;font-size:15px;color:#1d2420;min-height:100%}
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+[dir=ltr] body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button{font-family:inherit;font-size:inherit;cursor:pointer;border:0}
+input,textarea{font-family:inherit;font-size:16px}
+.hidden{display:none!important}
+.wrap{max-width:560px;margin:0 auto;padding:12px}
+header{background:var(--g);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 12px;position:sticky;top:0;z-index:20;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.hrow{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.av{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#fff3;flex:none;display:flex;align-items:center;justify-content:center;font-size:20px;border:2px solid #fff6}
+.hname{font-weight:700;font-size:16px;line-height:1.2}
+.hsub{font-size:12px;opacity:.85}
+.grow{flex:1;min-width:0}
+.sw{display:flex;align-items:center;gap:8px;background:#ffffff22;border-radius:30px;padding:6px 6px 6px 12px;font-size:13px;font-weight:700;white-space:nowrap}
+[dir=rtl] .sw{padding:6px 12px 6px 6px}
+.tg{width:50px;height:28px;border-radius:20px;background:#ffffff55;position:relative;transition:.2s;flex:none}
+.tg::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on .tg{background:#4cd97b}
+.sw.on .tg::after{inset-inline-start:25px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.06);border:1px solid var(--bd)}
+.ttl{font-weight:800;font-size:15px;margin:6px 2px 10px;display:flex;align-items:center;gap:8px}
+.cnt{background:var(--g);color:#fff;border-radius:20px;font-size:12px;padding:1px 9px}
+.row{display:flex;gap:8px;align-items:flex-start;margin:7px 0;line-height:1.5}
+.row .ic{width:22px;flex:none;text-align:center}
+.muted{color:var(--gray);font-size:13px}
+.big{font-size:22px;font-weight:800;color:var(--g)}
+.pill{display:inline-block;font-size:12px;border-radius:20px;padding:2px 10px;font-weight:700}
+.p-new{background:var(--ol);color:#9a5a00}.p-acc{background:var(--bl);color:#1c5f8c}.p-pick{background:#efe8ff;color:#5b3aa6}.p-prob{background:var(--rl);color:var(--r)}.p-done{background:var(--gl);color:var(--g)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border-radius:12px;font-weight:800;font-size:17px;color:#fff;background:var(--g);margin-top:10px}
+.btn:active{transform:scale(.98)}
+.btn[disabled]{opacity:.5}
+.btn.blue{background:var(--b)}.btn.purple{background:#6a45c2}.btn.red{background:var(--r)}.btn.gray{background:#eef0f1;color:#333}.btn.out{background:#fff;color:var(--g);border:2px solid var(--g)}
+.btn.sm{padding:10px;font-size:14px;font-weight:700}
+.btns{display:flex;gap:8px}.btns .btn{flex:1}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chip{padding:10px 14px;border-radius:30px;border:2px solid var(--bd);background:#fff;font-weight:700;font-size:14px}
+.chip.sel{border-color:var(--g);background:var(--gl);color:var(--g)}
+.fi{width:100%;padding:13px;border:1.5px solid var(--bd);border-radius:10px;background:#fff;margin:6px 0}
+.fi:focus{outline:none;border-color:var(--g)}
+label.ck{display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:700}
+label.ck input{width:22px;height:22px;accent-color:var(--g)}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:30}
+.nav button{flex:1;background:none;padding:9px 2px 8px;font-size:11.5px;color:var(--gray);display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+.nav button b{font-size:21px;line-height:1}
+.nav button.act{color:var(--g);font-weight:800}
+.dot{position:absolute;top:5px;inset-inline-end:calc(50% - 22px);background:var(--r);color:#fff;font-size:10px;border-radius:10px;padding:0 5px;min-width:16px}
+.empty{text-align:center;color:var(--gray);padding:26px 10px;font-size:14px;line-height:1.8}
+.offer{border:2px solid #ffd59a;background:linear-gradient(#fffaf2,#fff)}
+.money{display:flex;justify-content:space-between;align-items:center;background:var(--gl);border-radius:10px;padding:10px 12px;margin-top:8px}
+.collect{background:var(--ol);border-radius:10px;padding:12px;margin:10px 0;text-align:center}
+.collect .big{color:#9a5a00}
+.links{display:flex;gap:8px;margin-top:8px}
+.links a{flex:1;text-align:center;padding:11px 6px;border-radius:10px;background:var(--bl);color:#1c5f8c;font-weight:700;text-decoration:none;font-size:14px}
+.stat{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.stat div{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:18px;color:var(--g);margin-top:4px}
+.msgs{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;padding:4px}
+.m{max-width:82%;padding:9px 12px;border-radius:14px;line-height:1.5;font-size:14px;white-space:pre-wrap;word-wrap:break-word}
+.m.me{align-self:flex-start;background:var(--g);color:#fff;border-end-start-radius:4px}
+.m.shop{align-self:flex-end;background:#fff;border:1px solid var(--bd);border-end-end-radius:4px}
+.m small{display:block;font-size:10.5px;opacity:.7;margin-top:3px}
+.login{max-width:420px;margin:0 auto;padding:30px 18px}
+.logo{width:84px;height:84px;border-radius:22px;margin:10px auto 14px;display:block;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.err{background:var(--rl);color:var(--r);padding:10px 12px;border-radius:10px;margin:8px 0;font-size:14px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:#222;color:#fff;padding:11px 18px;border-radius:30px;font-size:14px;z-index:99;max-width:92%;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.photoPrev{width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-top:8px}
+.offline{background:var(--ol);color:#8a5a00;border:1px solid #ffd59a;border-radius:12px;padding:12px;margin-bottom:12px;font-size:14px;line-height:1.7}
+.lang{display:flex;gap:6px;justify-content:center;margin:6px 0 14px}
+.lang button{padding:6px 12px;border-radius:20px;background:#fff;border:1.5px solid var(--bd);font-weight:700;font-size:13px}
+.lang button.sel{border-color:var(--g);color:var(--g);background:var(--gl)}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.azc{padding:18px 8px 6px!important}
+</style>
+</head>
+<body>
+
+<!-- ===== LOGIN ===== -->
+<div id="vLogin" class="login hidden">
+  <img class="logo" src="/icon-192.png" alt="ARÁDI">
+  <h2 style="text-align:center;margin-bottom:4px" data-t="appTitle"></h2>
+  <div class="muted" style="text-align:center;margin-bottom:10px" data-t="loginHint"></div>
+  <div class="lang" id="langLogin"></div>
+  <input id="lgUser" class="fi ltr" autocomplete="username" autocapitalize="none" spellcheck="false" data-ph="username">
+  <input id="lgPass" class="fi ltr" type="password" autocomplete="current-password" data-ph="password">
+  <div id="lgErr" class="err hidden"></div>
+  <button class="btn" id="lgBtn" onclick="doLogin()" data-t="login"></button>
+  <div class="muted" style="text-align:center;margin-top:16px;line-height:1.8" data-t="loginHelp"></div>
+</div>
+
+<!-- ===== APP ===== -->
+<div id="vApp" class="hidden">
+  <header>
+    <div class="hrow">
+      <div id="hAv" class="av">🛵</div>
+      <div class="grow">
+        <div class="hname" id="hName"></div>
+        <div class="hsub" id="hSub"></div>
+      </div>
+      <button class="sw" id="swOnline" onclick="toggleOnline()"><span id="swTxt"></span><span class="tg"></span></button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- jobs -->
+    <section id="tJobs">
+      <div id="offBanner" class="offline hidden"></div>
+      <div id="tgBanner" class="offline hidden"></div>
+      <div id="mineBox"></div>
+      <div class="ttl"><span data-t="offers"></span><span class="cnt" id="offCnt">0</span></div>
+      <div id="offerBox"></div>
+      <div id="doneBox"></div>
+    </section>
+
+    <!-- earnings -->
+    <section id="tMoney" class="hidden">
+      <div class="ttl" data-t="earnings"></div>
+      <div class="stat" id="statBox"></div>
+      <div class="card" style="margin-top:12px">
+        <div class="row"><span class="ic">💵</span><div class="grow"><div class="muted" data-t="cashHeld"></div><div class="big" id="cashHeld">0 Ft</div><div class="muted" data-t="cashHeldHint"></div></div></div>
+      </div>
+      <div class="ttl" data-t="bonuses"></div>
+      <div id="bonusBox"></div>
+    </section>
+
+    <!-- messages -->
+    <section id="tMsg" class="hidden">
+      <div class="ttl" data-t="support"></div>
+      <div class="card">
+        <div class="msgs" id="msgBox"></div>
+        <textarea id="msgIn" class="fi" rows="2" data-ph="writeMsg"></textarea>
+        <button class="btn sm" onclick="sendMsg()" data-t="send"></button>
+        <a class="btn sm out" style="text-decoration:none" href="tel:+36705945722" data-t="callShop"></a>
+      </div>
+    </section>
+
+    <!-- settings -->
+    <section id="tSet" class="hidden">
+      <div class="ttl" data-t="settings"></div>
+      <div class="card">
+        <div class="muted" data-t="language"></div>
+        <div class="chips" id="langSet"></div>
+      </div>
+      <div class="card" id="tgCard">
+        <div style="font-weight:800;margin-bottom:6px">📲 Telegram</div>
+        <div class="muted" id="tgState"></div>
+        <a class="btn blue" id="tgLink" target="_blank" rel="noopener" style="text-decoration:none" data-t="connectTg"></a>
+      </div>
+      <div class="card">
+        <div style="font-weight:800;margin-bottom:6px" data-t="installTitle"></div>
+        <div class="muted" style="line-height:1.8" data-t="installHelp"></div>
+      </div>
+      <button class="btn gray" onclick="doLogout()" data-t="logout"></button>
+      <div id="azHere"></div>
+    </section>
+  </div>
+
+  <nav class="nav">
+    <button id="nJobs" class="act" onclick="tab('Jobs')"><b>📦</b><span data-t="navJobs"></span><span class="dot hidden" id="dJobs"></span></button>
+    <button id="nMoney" onclick="tab('Money')"><b>💰</b><span data-t="navMoney"></span></button>
+    <button id="nMsg" onclick="tab('Msg')"><b>💬</b><span data-t="navMsg"></span><span class="dot hidden" id="dMsg"></span></button>
+    <button id="nSet" onclick="tab('Set')"><b>⚙️</b><span data-t="navSet"></span></button>
+  </nav>
+</div>
+
+<!-- photo input (camera) -->
+<input type="file" id="camIn" accept="image/*" capture="environment" class="hidden">
+
+<script>
+const SUPABASE_URL="https://dddzyaezhjccfpaalhpc.supabase.co";
+const SUPABASE_KEY="sb_publishable_8bVTyqj08oBZxdVrwHquiA_aAkIfKyu";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+const SHOP_TEL='+36705945722';
+
+// ---------- texts (fa / en / hu) ----------
+const T={
+ appTitle:['پیک آرادی','ARÁDI Courier','ARÁDI Futár'],
+ loginHint:['ورود پیک‌های فروشگاه آرادی','Sign in for ARÁDI couriers','Bejelentkezés ARÁDI futároknak'],
+ username:['نام کاربری','Username','Felhasználónév'],password:['رمز','Password','Jelszó'],login:['ورود','Sign in','Belépés'],
+ loginHelp:['نام کاربری و رمز را از فروشگاه بگیرید. 📞 '+SHOP_TEL,'Get your username and password from the shop. 📞 '+SHOP_TEL,'A felhasználónevet és jelszót a bolttól kapja. 📞 '+SHOP_TEL],
+ badLogin:['نام کاربری یا رمز اشتباه است.','Wrong username or password.','Hibás felhasználónév vagy jelszó.'],
+ locked:['چند بار اشتباه وارد شد. ۱۵ دقیقه بعد دوباره امتحان کنید.','Too many tries. Try again in 15 minutes.','Túl sok próbálkozás. Próbálja újra 15 perc múlva.'],
+ netErr:['اینترنت وصل نیست یا سرور جواب نداد. دوباره امتحان کنید.','No connection. Please try again.','Nincs kapcsolat. Próbálja újra.'],
+ working:['سر کار هستم','Working','Dolgozom'],notWorking:['خاموش','Off','Szünet'],
+ offNow:['شما الان «خاموش» هستید و سفارش جدید برایتان فرستاده نمی‌شود. هر وقت آماده‌اید، دکمهٔ بالا را روشن کنید.','You are «Off», so no new jobs are sent to you. Switch on at the top when you are ready.','Most «Szünet» módban van, így nem kap új megbízást. Kapcsolja be fent, ha készen áll.'],
+ tgNotLinked:['تلگرام شما هنوز وصل نیست. برای اینکه سفارش‌های جدید را فوری بگیرید، از ⚙️ تنظیمات → «اتصال تلگرام» را بزنید.','Your Telegram is not linked yet. To get new jobs instantly, go to ⚙️ Settings → «Link Telegram».','A Telegram még nincs összekapcsolva. Az azonnali értesítésekhez: ⚙️ Beállítások → «Telegram összekapcsolása».'],
+ offers:['سفارش‌های آماده','Available jobs','Elérhető megbízások'],
+ noOffers:['فعلاً سفارشی برای ارسال نیست.<br>هر سفارش جدید اینجا و در تلگرام می‌آید.','No jobs right now.<br>New jobs appear here and in Telegram.','Most nincs megbízás.<br>Az újak itt és Telegramon jelennek meg.'],
+ myJobs:['سفارش‌های من','My jobs','Saját megbízások'],doneToday:['تحویل‌شده‌های اخیر','Recently delivered','Nemrég kiszállítva'],
+ order:['سفارش','Order','Rendelés'],pickupAt:['تحویل گرفتن از','Pick up at','Átvétel'],pickupTime:['زمان تحویل گرفتن','Pick-up time','Átvétel ideje'],
+ dropoff:['مقصد','Drop-off','Cél'],window:['زمان تحویل به مشتری','Customer time window','Ügyfél időablaka'],
+ about:['حدود','about','kb.'],min:['دقیقه','min','perc'],items:['قلم','items','tétel'],
+ youEarn:['دستمزد شما','You earn','Díjazás'],vehicle:['وسیله','Vehicle','Jármű'],
+ take:['✅ قبول می‌کنم','✅ I take it','✅ Elvállalom'],
+ taken:['این سفارش را پیک دیگری گرفت.','Another courier already took this job.','Ezt a megbízást már más vállalta.'],
+ wrongVehicle:['این سفارش وسیلهٔ دیگری لازم دارد.','This job needs another vehicle.','Ehhez más jármű kell.'],
+ notAvail:['این سفارش دیگر در دسترس نیست.','This job is no longer available.','Ez a megbízás már nem elérhető.'],
+ accepted:['✅ مال شما شد! به فروشگاه بروید.','✅ It is yours! Go to the shop.','✅ Az Öné! Menjen a boltba.'],
+ stAccepted:['در راه فروشگاه','Going to the shop','Úton a boltba'],stPicked:['در راه مشتری','Going to the customer','Úton az ügyfélhez'],
+ stProblem:['مشکل','Problem','Probléma'],stDelivered:['تحویل شد','Delivered','Kiszállítva'],stOffered:['آماده','Available','Elérhető'],
+ navShop:['🧭 مسیر فروشگاه','🧭 Route to shop','🧭 Útvonal a boltba'],
+ pickedUp:['📦 اجناس را تحویل گرفتم','📦 I picked up the goods','📦 Átvettem az árut'],
+ pickedConfirm:['اجناس سفارش را از فروشگاه تحویل گرفتید؟\nبه مشتری پیام «ارسال شد» می‌رود.','Did you pick up the goods?\nThe customer will get the «on the way» message.','Átvette az árut?\nAz ügyfél «úton van» üzenetet kap.'],
+ release:['↩️ نمی‌توانم ببرم (پس دادن)','↩️ I can\'t do it (give back)','↩️ Nem tudom vállalni'],
+ releaseAsk:['چرا پس می‌دهید؟ (اختیاری)','Why? (optional)','Miért? (nem kötelező)'],
+ problemBtn:['⚠️ مشکل / مشتری در دسترس نیست','⚠️ Problem / customer not available','⚠️ Probléma / ügyfél nem elérhető'],
+ problemAsk:['مشکل چیست؟ (مثلاً: مشتری جواب نمی‌دهد، آدرس پیدا نمی‌شود)','What is the problem? (e.g. customer not answering, address not found)','Mi a probléma? (pl. nem veszi fel, nem találom a címet)'],
+ problemSent:['به فروشگاه خبر داده شد. منتظر جواب بمانید یا تماس بگیرید.','The shop was told. Wait for an answer or call.','A bolt értesítve. Várjon válaszra vagy hívjon.'],
+ customer:['مشتری','Customer','Ügyfél'],call:['📞 تماس','📞 Call','📞 Hívás'],note:['یادداشت مشتری','Customer note','Ügyfél megjegyzése'],
+ toCollect:['مبلغی که باید از مشتری بگیرید','Amount to collect','Beszedendő összeg'],prepaid:['💳 از قبل پرداخت شده — پولی نگیرید','💳 Already paid — collect nothing','💳 Előre fizetve — ne szedjen be pénzt'],
+ custChose:['مشتری انتخاب کرده','Customer chose','Az ügyfél választása'],
+ howPaid:['مشتری چطور پرداخت کرد؟','How did the customer pay?','Hogyan fizetett az ügyfél?'],
+ m_cash:['💵 نقد','💵 Cash','💵 Készpénz'],m_revolut:['📱 رولوت به من','📱 Revolut to me','📱 Revolut nekem'],m_card:['💳 کارت‌خوان','💳 Card reader','💳 Kártya'],m_link:['🔗 لینک پرداخت','🔗 Payment link','🔗 Fizetési link'],m_other:['دیگر','Other','Egyéb'],
+ amountGot:['مبلغ دریافت‌شده (Ft)','Amount received (Ft)','Kapott összeg (Ft)'],
+ atDoor:['📸 پشت در گذاشتم (عکس لازم است)','📸 Left at the door (photo needed)','📸 Az ajtó előtt hagytam (fotó kell)'],
+ takePhoto:['📷 گرفتن عکس','📷 Take photo','📷 Fotó készítése'],retakePhoto:['📷 عکس دوباره','📷 Retake','📷 Új fotó'],
+ delivered:['✅ تحویل شد','✅ Delivered','✅ Kiszállítva'],
+ needMethod:['روش پرداخت را انتخاب کنید.','Choose how the customer paid.','Válassza ki a fizetés módját.'],
+ needPhoto:['برای «پشت در» اول عکس بگیرید.','Take a photo first for «left at the door».','Először készítsen fotót.'],
+ amountDiff:['مبلغ با مبلغ سفارش فرق دارد. مطمئنید؟','The amount differs from the order. Are you sure?','Az összeg eltér a rendeléstől. Biztos?'],
+ deliveredOk:['🎉 ثبت شد. دستتان درد نکند!','🎉 Done. Thank you!','🎉 Rögzítve. Köszönjük!'],
+ deliverConfirm:['سفارش به مشتری تحویل شد؟','Delivered to the customer?','Kiszállítva az ügyfélnek?'],
+ earnings:['درآمد من','My earnings','Bevételem'],today:['امروز','Today','Ma'],week:['این هفته','This week','Ezen a héten'],month:['این ماه','This month','Ebben a hónapban'],
+ deliveries:['تحویل','deliveries','kiszállítás'],
+ cashHeld:['پول مشتری‌ها پیش شما (هنوز تسویه نشده)','Customers\' money you hold (not settled yet)','Önnél lévő ügyfélpénz (még nincs elszámolva)'],
+ cashHeldHint:['نقد و رولوت. با فروشگاه تسویه کنید.','Cash and Revolut. Settle with the shop.','Készpénz és Revolut. Számolja el a bolttal.'],
+ bonuses:['🎉 بونوس‌ها','🎉 Bonuses','🎉 Bónuszok'],noBonus:['هنوز بونوسی ثبت نشده.','No bonuses yet.','Még nincs bónusz.'],paid:['پرداخت شد','paid','kifizetve'],
+ support:['💬 پشتیبانی — پیام به فروشگاه','💬 Support — message the shop','💬 Támogatás — üzenet a boltnak'],
+ writeMsg:['پیامتان را بنویسید…','Write your message…','Írja meg üzenetét…'],send:['ارسال','Send','Küldés'],callShop:['📞 تماس با فروشگاه','📞 Call the shop','📞 Bolt hívása'],
+ noMsg:['هنوز پیامی نیست. هر سؤالی دارید بنویسید.','No messages yet. Ask anything.','Még nincs üzenet. Kérdezzen bátran.'],
+ sent:['✉️ فرستاده شد','✉️ Sent','✉️ Elküldve'],
+ settings:['⚙️ تنظیمات','⚙️ Settings','⚙️ Beállítások'],language:['زبان برنامه','App language','Nyelv'],
+ connectTg:['📲 اتصال تلگرام','📲 Link Telegram','📲 Telegram összekapcsolása'],
+ tgOn:['✅ تلگرام وصل است. سفارش‌های جدید در تلگرام هم می‌آیند.','✅ Telegram is linked. New jobs also come in Telegram.','✅ A Telegram össze van kapcsolva.'],
+ tgOff:['تلگرام وصل نیست. دکمه را بزنید، در تلگرام «Start» را بزنید.','Not linked. Tap the button, then «Start» in Telegram.','Nincs összekapcsolva. Nyomja meg a gombot, majd a «Start»-ot.'],
+ tgNoBot:['ربات تلگرام پیک هنوز توسط فروشگاه راه‌اندازی نشده.','The courier bot is not set up by the shop yet.','A futár bot még nincs beállítva.'],
+ installTitle:['📲 نصب روی صفحهٔ گوشی','📲 Add to home screen','📲 Kezdőképernyőre'],
+ installHelp:['اندروید (Chrome): منوی ⋮ ← «Add to Home screen».<br>آیفون (Safari): دکمهٔ اشتراک ⬆️ ← «Add to Home Screen».<br>یا در تلگرام از دکمهٔ «📱 باز کردن برنامه» استفاده کنید.','Android (Chrome): menu ⋮ → «Add to Home screen».<br>iPhone (Safari): Share ⬆️ → «Add to Home Screen».<br>Or use «📱 Open the app» in Telegram.','Android (Chrome): ⋮ menü → «Hozzáadás a kezdőképernyőhöz».<br>iPhone (Safari): Megosztás ⬆️ → «Főképernyőhöz adás».<br>Vagy Telegramban: «📱 App megnyitása».'],
+ logout:['خروج','Sign out','Kijelentkezés'],
+ navJobs:['سفارش‌ها','Jobs','Megbízások'],navMoney:['درآمد','Earnings','Bevétel'],navMsg:['پیام','Messages','Üzenetek'],navSet:['تنظیمات','Settings','Beállítások'],
+ v_any:['هر وسیله','any','bármely'],v_bike:['🚲 دوچرخه','🚲 bike','🚲 kerékpár'],v_moto:['🏍️ موتور','🏍️ motorbike','🏍️ motor'],v_car:['🚗 ماشین','🚗 car','🚗 autó'],v_moto_car:['🏍️/🚗 موتور یا ماشین','🏍️/🚗 motorbike or car','🏍️/🚗 motor vagy autó'],
+ newJob:['🆕 سفارش جدید!','🆕 New job!','🆕 Új megbízás!'],
+ shopNote:['یادداشت فروشگاه','Shop note','Bolt megjegyzése'],
+ notLinkedTg:['این تلگرام به هیچ پیکی وصل نیست. یک بار با نام کاربری و رمز وارد شوید.','This Telegram is not linked to a courier. Sign in once with username and password.','Ez a Telegram nincs futárhoz kötve. Lépjen be egyszer felhasználónévvel és jelszóval.'],
+ gps:['📍 موقعیت شما برای فروشگاه فرستاده می‌شود تا وقتی سفارش در راه است.','📍 Your location is shared with the shop while a job is on the way.','📍 A helyzete megosztásra kerül a bolttal, amíg úton van.'],
+};
+let LANG=localStorage.getItem('cr_lang')||(((navigator.language||'').slice(0,2)==='hu')?'hu':((navigator.language||'').slice(0,2)==='en'?'en':'fa'));
+const LI={fa:0,en:1,hu:2};
+function t(k){ const v=T[k]; return v?v[LI[LANG]]:k; }
+function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function ft(n){ return '\u2066'+(Math.round(Number(n)||0)).toLocaleString('en-US').replace(/,/g,' ')+' Ft\u2069'; }
+function hm(ts){ if(!ts) return ''; const d=new Date(ts); return d.toLocaleString(LANG==='fa'?'en-GB':LANG==='hu'?'hu-HU':'en-GB',{timeZone:'Europe/Budapest',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
+function applyLang(){
+  document.documentElement.lang=LANG; document.documentElement.dir=LANG==='fa'?'rtl':'ltr';
+  document.querySelectorAll('[data-t]').forEach(e=>{ e.innerHTML=t(e.dataset.t); });
+  document.querySelectorAll('[data-ph]').forEach(e=>{ e.placeholder=t(e.dataset.ph); });
+  document.title='ARÁDI — '+t('appTitle');
+  const mk=(id)=>{ const el=document.getElementById(id); if(!el) return;
+    el.innerHTML=[['fa','فارسی'],['en','English'],['hu','Magyar']].map(([k,n])=>`<button class="${id==='langSet'?'chip':''} ${k===LANG?'sel':''}" onclick="setLang('${k}')">${n}</button>`).join(''); };
+  mk('langLogin'); mk('langSet');
+  if(ME) { renderHeader(); render(); renderMoney(); renderTg(); }
+}
+function setLang(k){ LANG=k; localStorage.setItem('cr_lang',k); applyLang(); }
+function toast(m,ms){ const d=document.createElement('div'); d.className='toast'; d.textContent=m; document.body.appendChild(d); setTimeout(()=>d.remove(),ms||2600); }
+function vib(p){ try{ navigator.vibrate&&navigator.vibrate(p); }catch(e){} }
+
+// ---------- session ----------
+let TOKEN=localStorage.getItem('cr_token')||'';
+let ME=null, JOBS={offers:[],mine:[],done:[],online:false}, MSGS=[], knownOffers=null, busy=false;
+const TGW=()=>window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initData?window.Telegram.WebApp:null;
+
+function errCode(e){ const m=(e&&(e.message||e.msg))||String(e||''); const k=(m.match(/[A-Z_]{5,}/)||[''])[0]; return k||m; }
+async function rpc(fn,args){
+  let r; try{ r=await db.rpc(fn,args); }catch(e){ throw new Error('NET'); }
+  if(r.error){ const c=errCode(r.error); if(c==='COURIER_AUTH'){ logoutLocal(); } throw new Error(c||'ERR'); }
+  return r.data;
+}
+function showErr(e){
+  const c=e&&e.message||'';
+  const map={JOB_TAKEN:'taken',JOB_VEHICLE:'wrongVehicle',JOB_NOT_FOUND:'notAvail',JOB_STATE:'notAvail',JOB_PAY_METHOD:'needMethod',JOB_PHOTO:'needPhoto',NET:'netErr',Failed:'netErr'};
+  toast(map[c]?t(map[c]):('⚠️ '+c),3500);
+}
+
+async function doLogin(){
+  const u=document.getElementById('lgUser').value.trim(), p=document.getElementById('lgPass').value;
+  const er=document.getElementById('lgErr'); er.classList.add('hidden');
+  if(!u||!p) return;
+  const b=document.getElementById('lgBtn'); b.disabled=true;
+  try{
+    const r=await rpc('courier_login',{p_username:u,p_password:p});
+    if(r&&r.error){ er.textContent=t(r.error==='COURIER_LOCKED'?'locked':'badLogin'); er.classList.remove('hidden'); return; }
+    TOKEN=r.token; localStorage.setItem('cr_token',TOKEN);
+    if(r.courier&&r.courier.lang&&!localStorage.getItem('cr_lang')) setLang(r.courier.lang);
+    await start();
+  }catch(e){ er.textContent=t(e.message==='NET'?'netErr':'badLogin'); er.classList.remove('hidden'); }
+  finally{ b.disabled=false; }
+}
+async function tryTelegramLogin(){
+  const w=TGW(); if(!w) return false;
+  try{ w.ready(); w.expand(); }catch(e){}
+  try{
+    const r=await rpc('courier_tg_login',{p_init_data:w.initData});
+    TOKEN=r.token; localStorage.setItem('cr_token',TOKEN); return true;
+  }catch(e){ if(e.message==='COURIER_TG_NOT_LINKED'){ const er=document.getElementById('lgErr'); er.textContent=t('notLinkedTg'); er.classList.remove('hidden'); } return false; }
+}
+function logoutLocal(){ TOKEN=''; localStorage.removeItem('cr_token'); ME=null; stopTimers(); show('login'); }
+async function doLogout(){ try{ await db.rpc('courier_logout',{p_token:TOKEN}); }catch(e){} logoutLocal(); }
+function show(v){ document.getElementById('vLogin').classList.toggle('hidden',v!=='login'); document.getElementById('vApp').classList.toggle('hidden',v!=='app'); }
+
+// ---------- main ----------
+let pollT=null, meT=null;
+function stopTimers(){ clearInterval(pollT); clearInterval(meT); stopGps(); }
+async function start(){
+  try{ ME=await rpc('courier_me',{p_token:TOKEN}); }catch(e){ if(e.message!=='NET'){ logoutLocal(); return; } toast(t('netErr')); }
+  if(!ME){ show('login'); return; }
+  show('app'); applyLang();
+  await loadJobs(true);
+  stopTimers();
+  pollT=setInterval(()=>{ if(!document.hidden) loadJobs(); },15000);
+  meT=setInterval(()=>{ if(!document.hidden) refreshMe(); },60000);
+}
+async function refreshMe(){ try{ ME=await rpc('courier_me',{p_token:TOKEN}); renderHeader(); renderMoney(); renderTg(); }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&ME){ loadJobs(); refreshMe(); } });
+
+function renderHeader(){
+  if(!ME) return;
+  const av=document.getElementById('hAv');
+  av.innerHTML=ME.photo?`<img src="${esc(ME.photo)}" class="av" style="border:0;width:100%;height:100%">`:'🛵';
+  document.getElementById('hName').textContent=ME.full_name;
+  document.getElementById('hSub').textContent=t('v_'+ME.vehicle)+' · '+t('today')+': '+(ME.today?ME.today.n:0)+' · '+ft(ME.today?ME.today.pay:0);
+  const sw=document.getElementById('swOnline'); sw.classList.toggle('on',!!ME.online);
+  document.getElementById('swTxt').textContent=ME.online?'🟢 '+t('working'):'⚪ '+t('notWorking');
+  const ob=document.getElementById('offBanner'); ob.classList.toggle('hidden',!!ME.online); ob.innerHTML=t('offNow');
+  const tb=document.getElementById('tgBanner'); tb.classList.toggle('hidden',!!ME.tg_linked||!ME.tg_link||!!TGW()); tb.innerHTML=t('tgNotLinked');
+  const dm=document.getElementById('dMsg'); dm.classList.toggle('hidden',!ME.unread); dm.textContent=ME.unread||'';
+}
+async function toggleOnline(){
+  if(!ME||busy) return; busy=true;
+  try{ const r=await rpc('courier_set_online',{p_token:TOKEN,p_on:!ME.online}); ME.online=r.online; renderHeader(); vib(30); await loadJobs(); }
+  catch(e){ showErr(e); } finally{ busy=false; }
+}
+
+async function loadJobs(first){
+  let r; try{ r=await rpc('courier_jobs',{p_token:TOKEN}); }catch(e){ return; }
+  const ids=new Set((r.offers||[]).map(o=>o.id));
+  if(knownOffers&&!first){ const fresh=[...ids].filter(i=>!knownOffers.has(i)); if(fresh.length&&ME&&ME.online){ vib([200,100,200]); beep(); toast(t('newJob')); } }
+  knownOffers=ids; JOBS=r; render(); gpsSync();
+}
+function beep(){ try{ const a=new (window.AudioContext||window.webkitAudioContext)(); const o=a.createOscillator(), g=a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value=880; g.gain.value=.15; o.start(); setTimeout(()=>{o.frequency.value=1175;},180); setTimeout(()=>{o.stop(); a.close();},420); }catch(e){} }
+
+function stPill(s){ const m={offered:['p-new','stOffered'],accepted:['p-acc','stAccepted'],picked:['p-pick','stPicked'],problem:['p-prob','stProblem'],delivered:['p-done','stDelivered']}[s]||['p-new','stOffered']; return `<span class="pill ${m[0]}">${t(m[1])}</span>`; }
+function mapsUrl(q){ return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(q); }
+function wazeUrl(q){ return 'https://waze.com/ul?navigate=yes&q='+encodeURIComponent(q); }
+
+function jobHead(j){
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+    <b class="ltr">🔖 ${esc(j.order_id)}</b>${stPill(j.status)}</div>`;
+}
+function basicRows(j){
+  return `
+   <div class="row"><span class="ic">🏪</span><div><div class="muted">${t('pickupAt')}</div><b>${esc(j.shop_name)}</b> — <span class="ltr">${esc(j.shop_address)}</span></div></div>
+   ${j.pickup_at?`<div class="row"><span class="ic">⏰</span><div><span class="muted">${t('pickupTime')}:</span> <b class="ltr">${hm(j.pickup_at)}</b></div></div>`:''}
+   <div class="row"><span class="ic">📍</span><div><div class="muted">${t('dropoff')}</div><b class="ltr">${esc(j.drop_short||'—')}</b>${j.postcode?` <span class="muted ltr">(${esc(j.postcode)}${j.district?' · '+esc(j.district):''})</span>`:''}</div></div>
+   ${j.time_slot?`<div class="row"><span class="ic">🕑</span><div><span class="muted">${t('window')}:</span> <b class="ltr">${esc(j.time_slot)}</b></div></div>`:''}
+   <div class="row"><span class="ic">↔️</span><div class="muted">${j.km!=null?`<span class="ltr">${(+j.km).toFixed(1)} km</span> · `:''}${j.eta_min?t('about')+' '+j.eta_min+' '+t('min')+' · ':''}${j.items_count||0} ${t('items')}${j.vehicle_req&&j.vehicle_req!=='any'?' · '+t('v_'+j.vehicle_req):''}</div></div>
+   ${j.shop_note?`<div class="row"><span class="ic">📝</span><div><span class="muted">${t('shopNote')}:</span> ${esc(j.shop_note)}</div></div>`:''}
+   <div class="money"><span>${t('youEarn')}</span><span class="big">${ft(j.pay_amount)}</span></div>`;
+}
+function offerCard(j){
+  return `<div class="card offer">${jobHead(j)}${basicRows(j)}
+    <button class="btn" onclick="acceptJob(${j.id},this)">${t('take')}</button></div>`;
+}
+const DLV={}; // per job deliver form state: {method, amount, door, photo}
+function mineCard(j){
+  let h=`<div class="card" id="job${j.id}">${jobHead(j)}`;
+  if(j.status==='accepted'){
+    h+=basicRows(j)+`
+     ${j.collect_amount>0?`<div class="collect"><div class="muted">${t('toCollect')}</div><div class="big">${ft(j.collect_amount)}</div></div>`:`<div class="collect">${t('prepaid')}</div>`}
+     <div class="links"><a href="${mapsUrl(j.shop_address)}" target="_blank" rel="noopener">${t('navShop')}</a></div>
+     <button class="btn purple" onclick="pickup(${j.id},this)">${t('pickedUp')}</button>
+     <div class="btns"><button class="btn gray sm" onclick="releaseJob(${j.id})">${t('release')}</button></div>
+     <button class="btn gray sm" onclick="problem(${j.id})">${t('problemBtn')}</button>`;
+  } else { // picked / problem
+    const f=DLV[j.id]||(DLV[j.id]={method:'',amount:j.collect_amount||0,door:false,photo:null});
+    const pm=(ME&&ME.pay_methods)||['cash','revolut'];
+    h+=`
+     ${j.problem?`<div class="err">⚠️ ${esc(j.problem)}</div>`:''}
+     <div class="row"><span class="ic">👤</span><div class="grow"><div class="muted">${t('customer')}</div><b>${esc(j.customer_name||'')}</b>${j.phone?`<div class="muted"><span class="ltr">${esc(j.phone)}</span></div>`:''}</div>
+        ${j.phone?`<a class="btn blue sm ltr" style="width:auto;margin:0;padding:9px 14px;text-decoration:none" href="tel:${esc(j.phone)}">${t('call')}</a>`:''}</div>
+     <div class="row"><span class="ic">📍</span><div><div class="muted">${t('dropoff')}</div><b class="ltr">${esc(j.address||j.drop_short||'')}</b>${j.postcode?` <span class="muted ltr">${esc(j.postcode)}</span>`:''}</div></div>
+     <div class="links"><a href="${mapsUrl((j.address||j.drop_short||'')+' '+(j.postcode||'')+' Budapest')}" target="_blank" rel="noopener">🧭 Google Maps</a><a href="${wazeUrl((j.address||j.drop_short||'')+' '+(j.postcode||'')+' Budapest')}" target="_blank" rel="noopener">🚙 Waze</a></div>
+     ${j.time_slot?`<div class="row"><span class="ic">🕑</span><div><span class="muted">${t('window')}:</span> <b class="ltr">${esc(j.time_slot)}</b></div></div>`:''}
+     ${j.customer_note?`<div class="row"><span class="ic">📝</span><div><span class="muted">${t('note')}:</span> ${esc(j.customer_note)}</div></div>`:''}
+     ${j.shop_note?`<div class="row"><span class="ic">🏪</span><div><span class="muted">${t('shopNote')}:</span> ${esc(j.shop_note)}</div></div>`:''}
+     ${j.collect_amount>0?`<div class="collect"><div class="muted">${t('toCollect')}</div><div class="big">${ft(j.collect_amount)}</div>${j.payment_method?`<div class="muted">${t('custChose')}: ${esc(j.payment_method)}</div>`:''}</div>
+       <div style="font-weight:800;margin-top:6px">${t('howPaid')}</div>
+       <div class="chips">${pm.map(m=>`<button class="chip ${f.method===m?'sel':''}" onclick="setM(${j.id},'${esc(m)}')">${T['m_'+m]?t('m_'+m):esc(m)}</button>`).join('')}</div>
+       <div class="muted">${t('amountGot')}</div>
+       <input class="fi ltr" type="number" inputmode="numeric" value="${f.amount}" oninput="DLV[${j.id}].amount=this.value">`
+      :`<div class="collect">${t('prepaid')}</div>`}
+     <label class="ck"><input type="checkbox" ${f.door?'checked':''} onchange="DLV[${j.id}].door=this.checked;render()"> ${t('atDoor')}</label>
+     ${f.door?`<button class="btn out sm" onclick="takePhoto(${j.id})">${f.photo?t('retakePhoto'):t('takePhoto')}</button>${f.photo?`<img class="photoPrev" src="${f.photo}">`:''}`:''}
+     <button class="btn" onclick="deliver(${j.id},this)">${t('delivered')}</button>
+     <button class="btn gray sm" onclick="problem(${j.id})">${t('problemBtn')}</button>
+     <div class="muted" style="margin-top:8px;font-size:12px">${t('gps')}</div>`;
+  }
+  return h+'</div>';
+}
+function doneCard(j){
+  return `<div class="card" style="opacity:.85">${jobHead(j)}
+    <div class="row"><span class="ic">📍</span><b class="ltr">${esc(j.drop_short||'')}</b></div>
+    <div class="muted">${hm(j.delivered_at)} · ${t('youEarn')}: <b>${ft(j.pay_amount)}</b>${j.collected_amount?` · 💵 ${ft(j.collected_amount)}`:''}</div></div>`;
+}
+function render(){
+  if(!ME) return;
+  const mine=JOBS.mine||[], offers=JOBS.offers||[], done=JOBS.done||[];
+  document.getElementById('mineBox').innerHTML=mine.length?`<div class="ttl"><span>${t('myJobs')}</span><span class="cnt">${mine.length}</span></div>`+mine.map(mineCard).join(''):'';
+  document.getElementById('offCnt').textContent=offers.length;
+  document.getElementById('offerBox').innerHTML=offers.length?offers.map(offerCard).join(''):`<div class="card empty">${t('noOffers')}</div>`;
+  document.getElementById('doneBox').innerHTML=done.length?`<div class="ttl">${t('doneToday')}</div>`+done.slice(0,6).map(doneCard).join(''):'';
+  const dj=document.getElementById('dJobs'); dj.classList.toggle('hidden',!offers.length); dj.textContent=offers.length;
+}
+function setM(id,m){ DLV[id].method=m; render(); }
+
+async function acceptJob(id,btn){
+  btn.disabled=true;
+  try{ await rpc('courier_accept',{p_token:TOKEN,p_job:id}); vib(60); toast(t('accepted')); }
+  catch(e){ showErr(e); }
+  await loadJobs(); window.scrollTo({top:0,behavior:'smooth'});
+}
+async function pickup(id,btn){
+  if(!confirm(t('pickedConfirm'))) return; btn.disabled=true;
+  try{ await rpc('courier_pickup',{p_token:TOKEN,p_job:id}); vib(60); }catch(e){ showErr(e); }
+  await loadJobs();
+}
+async function releaseJob(id){
+  const why=prompt(t('releaseAsk'),''); if(why===null) return;
+  try{ await rpc('courier_release',{p_token:TOKEN,p_job:id,p_reason:why}); }catch(e){ showErr(e); }
+  await loadJobs();
+}
+async function problem(id){
+  const why=prompt(t('problemAsk'),''); if(!why||!why.trim()) return;
+  try{ await rpc('courier_problem',{p_token:TOKEN,p_job:id,p_reason:why.trim()}); toast(t('problemSent'),3500); }catch(e){ showErr(e); }
+  await loadJobs();
+}
+async function deliver(id,btn){
+  const j=(JOBS.mine||[]).find(x=>x.id===id); if(!j) return;
+  const f=DLV[id]||{};
+  if(j.collect_amount>0&&!f.method){ toast(t('needMethod')); return; }
+  if(f.door&&!f.photo){ toast(t('needPhoto')); return; }
+  const amt=parseInt(f.amount,10);
+  if(j.collect_amount>0&&amt!==j.collect_amount&&!confirm(t('amountDiff')+'\n'+ft(amt)+' / '+ft(j.collect_amount))) return;
+  if(!confirm(t('deliverConfirm'))) return;
+  btn.disabled=true;
+  try{
+    await rpc('courier_deliver',{p_token:TOKEN,p_job:id,p_method:f.method||null,p_amount:isNaN(amt)?null:amt,p_at_door:!!f.door,p_photo:f.door?f.photo:null});
+    delete DLV[id]; vib([80,60,80]); toast(t('deliveredOk'),3000);
+  }catch(e){ showErr(e); btn.disabled=false; }
+  await loadJobs(); refreshMe();
+}
+
+// ---------- photo (compressed to ~1024 px JPEG) ----------
+let camFor=null;
+function takePhoto(id){ camFor=id; const i=document.getElementById('camIn'); i.value=''; i.click(); }
+document.getElementById('camIn').addEventListener('change',async e=>{
+  const file=e.target.files&&e.target.files[0]; if(!file||camFor==null) return;
+  try{ DLV[camFor].photo=await shrink(file,1024,.72); render(); }catch(err){ toast('⚠️ photo'); }
+});
+function shrink(file,max,q){
+  return new Promise((res,rej)=>{ const img=new Image(); const u=URL.createObjectURL(file);
+    img.onload=()=>{ let w=img.naturalWidth,h=img.naturalHeight; const s=Math.min(1,max/Math.max(w,h)); w=Math.round(w*s); h=Math.round(h*s);
+      const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h); URL.revokeObjectURL(u);
+      let d=c.toDataURL('image/jpeg',q); if(d.length>650000) d=c.toDataURL('image/jpeg',.5); res(d); };
+    img.onerror=rej; img.src=u; });
+}
+
+// ---------- GPS while a job is on the way ----------
+let gpsW=null, gpsLast=0;
+function gpsSync(){
+  const need=(JOBS.mine||[]).some(j=>j.status==='picked'||j.status==='problem'||j.status==='accepted');
+  if(need&&gpsW==null&&navigator.geolocation){
+    gpsW=navigator.geolocation.watchPosition(p=>{ const now=Date.now(); if(now-gpsLast<20000) return; gpsLast=now;
+      db.rpc('courier_pos',{p_token:TOKEN,p_lat:p.coords.latitude,p_lng:p.coords.longitude,p_acc:p.coords.accuracy}).then(()=>{},()=>{}); },
+      ()=>{}, {enableHighAccuracy:true,maximumAge:15000,timeout:30000});
+  } else if(!need) stopGps();
+}
+function stopGps(){ if(gpsW!=null&&navigator.geolocation){ navigator.geolocation.clearWatch(gpsW); } gpsW=null; }
+
+// ---------- earnings ----------
+function renderMoney(){
+  if(!ME) return;
+  const s=(k)=>ME[k]||{n:0,pay:0};
+  document.getElementById('statBox').innerHTML=[['today','today'],['week','week'],['month','month']].map(([k,l])=>`<div><div class="muted">${t(l)}</div><b>${ft(s(k).pay)}</b><div class="muted">${s(k).n} ${t('deliveries')}</div></div>`).join('');
+  document.getElementById('cashHeld').textContent=ft(ME.cash_held);
+  const b=ME.bonuses||[];
+  document.getElementById('bonusBox').innerHTML=b.length?b.map(x=>`<div class="card"><div style="display:flex;justify-content:space-between"><b>🎉 ${ft(x.amount)}</b><span class="muted">${hm(x.at)}${x.paid?' · ✅ '+t('paid'):''}</span></div><div class="muted" style="margin-top:4px">${esc(x.reason)}</div></div>`).join(''):`<div class="card empty">${t('noBonus')}</div>`;
+}
+
+// ---------- messages ----------
+async function loadMsgs(){
+  try{ MSGS=await rpc('courier_messages_get',{p_token:TOKEN}); }catch(e){ return; }
+  const box=document.getElementById('msgBox');
+  box.innerHTML=MSGS.length?MSGS.map(m=>`<div class="m ${m.from_shop?'shop':'me'}">${m.from_shop?'🏪 ':''}${esc(m.body)}<small>${hm(m.at)}</small></div>`).join(''):`<div class="empty">${t('noMsg')}</div>`;
+  box.scrollTop=box.scrollHeight;
+  if(ME){ ME.unread=0; renderHeader(); }
+}
+async function sendMsg(){
+  const i=document.getElementById('msgIn'); const v=i.value.trim(); if(!v) return;
+  try{ await rpc('courier_message_send',{p_token:TOKEN,p_body:v}); i.value=''; toast(t('sent')); await loadMsgs(); }catch(e){ showErr(e); }
+}
+
+// ---------- settings ----------
+function renderTg(){
+  if(!ME) return;
+  const st=document.getElementById('tgState'), a=document.getElementById('tgLink');
+  if(!ME.tg_link){ st.textContent=t('tgNoBot'); a.classList.add('hidden'); return; }
+  st.textContent=ME.tg_linked?t('tgOn'):t('tgOff'); a.href=ME.tg_link; a.classList.toggle('hidden',!!ME.tg_linked);
+}
+
+function tab(n){
+  ['Jobs','Money','Msg','Set'].forEach(k=>{ document.getElementById('t'+k).classList.toggle('hidden',k!==n); document.getElementById('n'+k).classList.toggle('act',k===n); });
+  window.scrollTo({top:0});
+  if(n==='Msg') loadMsgs(); if(n==='Money') refreshMe(); if(n==='Jobs') loadJobs();
+}
+
+// ---------- boot ----------
+document.getElementById('lgPass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+(async function boot(){
+  applyLang();
+  if(!TOKEN){
+    // inside Telegram: wait a moment for the Telegram script, then sign in without password
+    for(let i=0;i<15&&!TGW()&&window.Telegram===undefined;i++) await new Promise(r=>setTimeout(r,100));
+    await new Promise(r=>setTimeout(r,150));
+    await tryTelegramLogin();
+  }
+  if(TOKEN) await start(); else show('login');
+})();
+</script>
+<!-- AZRIM CREDIT -->
+<style id="azrimCreditCss">
+.azc{display:flex;align-items:center;justify-content:center;gap:7px;font:500 11.5px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#9A8F80;text-decoration:none;opacity:.8;direction:ltr;padding:12px 8px;letter-spacing:.01em;transition:opacity .2s}
+.azc:hover{opacity:1}
+.azc img{width:18px;height:18px;object-fit:contain;flex:none}
+.azc b{color:#C9A84C;font-weight:700;letter-spacing:.05em}
+.azc .azs{opacity:.55;margin:0 1px}
+.azc{flex-wrap:wrap;row-gap:2px}.azc span{white-space:nowrap}
+@media(max-width:520px){.azc .azs{display:none}.azc .azu{flex-basis:100%;text-align:center;opacity:.8}}
+</style>
+<script>
+window.AZRIM_CREDIT=function(where,pos,extra){try{
+ if(document.getElementById('azrimCredit'))return;
+ var a=document.createElement('a'); a.id='azrimCredit'; a.className='azc'+(extra?' '+extra:'');
+ a.href='https://www.azrimstudio.com/?utm_source=aradimcf&utm_medium=credit&utm_campaign='+(window.AZRIM_SRC||'site');
+ a.target='_blank'; a.rel='noopener'; a.title='Azrim Studio — design & web development, Budapest';
+ a.innerHTML='<img src="data:image/png;base64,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" alt="Azrim Studio">'+'<span>Powered by <b>AZRIM STUDIO</b></span><span class="azs">·</span><span class="azu">azrimstudio.com</span>';
+ if(where) where.insertAdjacentElement(pos||'beforeend',a); else document.body.appendChild(a);
+}catch(e){}};
+</script>
+<script>window.AZRIM_SRC='courier';AZRIM_CREDIT(document.getElementById('azHere'),'beforeend');</script>
+</body>
+</html>

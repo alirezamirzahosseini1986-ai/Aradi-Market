@@ -5040,6 +5040,350 @@ window.AZRIM_CREDIT=function(where,pos,extra){try{
  if(where) where.insertAdjacentElement(pos||'beforeend',a); else document.body.appendChild(a);
 }catch(e){}};
 </script>
+<script>
+// =====================================================================
+// ===== v22: 🛵 couriers — dispatch, live board, couriers, cash, bonus, support
+// =====================================================================
+(function(){
+const CR={fixed:{},couriers:[],board:[],cfg:null,bot:null,loaded:false,lastLate:new Set(),lastState:{},timer:null,syncing:false};
+window.CR=CR;
+const VEH={any:'🚦 هر وسیله',bike:'🚲 دوچرخه',moto:'🏍️ موتور',car:'🚗 ماشین',moto_car:'🏍️/🚗 موتور یا ماشین'};
+const ST={offered:['⏳ منتظر قبول پیک','#fff4e0','#9a5a00'],accepted:['🛵 در راه فروشگاه','#eaf4fb','#1c5f8c'],picked:['📦 در راه مشتری','#efe8ff','#5b3aa6'],
+          problem:['⚠️ مشکل','#fdecea','#c0392b'],delivered:['✅ تحویل شد','#e8f5ee','#1a7a4a'],cancelled:['❌ لغو','#f0f0f0','#777']};
+const ft=n=>(Math.round(Number(n)||0)).toLocaleString()+' Ft';
+const tm=ts=>ts?new Date(ts).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}):'';
+const ago=ts=>{ if(!ts) return ''; const m=Math.max(0,Math.round((Date.now()-new Date(ts))/60000)); return m<1?'همین الان':m+' دقیقه پیش'; };
+function crErr(e){ const m=(e&&(e.message||e.msg))||String(e||'');
+  if(/PGRST202|Could not find the function/.test(m)) return 'اول فایل aradi_courier_1.sql را در Supabase اجرا کنید.';
+  const map={NOT_STAFF:'فقط با حساب فروشگاه',ORDER_NOT_NEW:'این سفارش دیگر «جدید» نیست',ORDER_NOT_DELIVERY:'این سفارش «تحویل از فروشگاه» است',JOB_EXISTS:'یک پیک این سفارش را قبول کرده است',
+    JOB_STATE:'وضعیت این سفارش اجازهٔ این کار را نمی‌دهد',COURIER_USERNAME:'نام کاربری فقط حروف انگلیسی کوچک، عدد، نقطه یا خط (۳ تا ۳۰ حرف)',COURIER_USERNAME_TAKEN:'این نام کاربری قبلاً استفاده شده',
+    COURIER_PASSWORD:'رمز حداقل ۶ حرف',COURIER_NAME:'نام را بنویسید',COURIER_PHOTO_BIG:'عکس خیلی بزرگ است',BOT_TOKEN:'توکن ربات درست نیست (از BotFather کپی کنید)',BONUS_INPUT:'مبلغ و دلیل را بنویسید'};
+  const k=(m.match(/[A-Z_]{5,}/)||[''])[0]; return map[k]||m; }
+async function crRpc(fn,args){ let r; try{ r=await db.rpc(fn,args||{}); }catch(e){ throw new Error(crErr(e)); } if(r.error) throw new Error(crErr(r.error)); return r.data; }
+
+// ---------- tab + page ----------
+function crInit(){
+  const dTab=[...document.querySelectorAll('.tabs .tab')].find(t=>/showPage\('delivery'/.test(t.getAttribute('onclick')||''));
+  const tab=document.createElement('div'); tab.className='tab'; tab.id='crTab';
+  tab.setAttribute('onclick',"showPage('couriers',this)");
+  tab.innerHTML='🛵 پیک‌ها <span id="crBadge" style="display:none;font-size:10px;background:var(--red);color:white;border-radius:20px;padding:1px 6px"></span>';
+  if(dTab) dTab.insertAdjacentElement('afterend',tab); else document.querySelector('.tabs')?.appendChild(tab);
+  const page=document.createElement('div'); page.className='page'; page.id='page-couriers';
+  page.innerHTML=`
+   <div class="card">
+     <div class="card-title">🛵 سفارش‌های در جریان <span><button class="btn btn-blue btn-sm" onclick="crLoad()">🔄</button></span></div>
+     <div id="crBoard"><div class="no-data">در حال بارگذاری…</div></div>
+   </div>
+   <div class="card">
+     <div class="card-title">👥 پیک‌ها <button class="btn btn-green btn-sm" onclick="crEdit()">➕ پیک جدید</button></div>
+     <div id="crList"></div>
+   </div>
+   <div class="card">
+     <div class="card-title">🤖 ربات تلگرام پیک‌ها</div>
+     <div id="crBot"></div>
+   </div>
+   <div class="card">
+     <div class="card-title">🧾 تاریخچهٔ تحویل‌ها (۳ روز اخیر)</div>
+     <div id="crHist"></div>
+   </div>`;
+  const dPage=document.getElementById('page-delivery');
+  if(dPage) dPage.insertAdjacentElement('afterend',page); else document.body.appendChild(page);
+  // settings card inside «🚚 دلیوری»
+  if(dPage){ const c=document.createElement('div'); c.className='card'; c.style.cssText='max-width:720px;margin:14px auto 0';
+    c.innerHTML='<div class="card-title">🛵 تنظیمات پیک‌ها (هر وسیله، هشدار، پیشنهاد وسیله)</div><div id="crCfgBox"><div class="no-data">…</div></div>'; dPage.appendChild(c); }
+  // modals
+  const m=document.createElement('div');
+  m.innerHTML=`
+  <div class="modal-ov" id="crModal"><div class="modal" style="max-width:460px" id="crModalBody"></div></div>`;
+  document.body.appendChild(m.firstElementChild);
+  document.getElementById('crModal').addEventListener('click',function(e){ if(e.target===this) crClose(); });
+}
+window.crClose=function(){ document.getElementById('crModal').classList.remove('open'); };
+function crOpenModal(html){ document.getElementById('crModalBody').innerHTML=html; document.getElementById('crModal').classList.add('open'); }
+
+const _sp=showPage;
+showPage=function(name){ const r=_sp.apply(this,arguments); if(name==='couriers'){ crLoad(); crLoadCfg(); } if(name==='delivery') crLoadCfg(); return r; };
+
+// ---------- load ----------
+window.crLoad=async function(quiet){
+  try{
+    const [list,board]=await Promise.all([crRpc('courier_list'),crRpc('courier_board')]);
+    CR.couriers=list||[]; CR.board=board||[]; CR.loaded=true; CR.err=null;
+  }catch(e){ CR.err=e.message; if(!quiet) console.log('courier load',e.message); }
+  crRender(); crBadge(); try{ renderOnlineOrders(); }catch(e){}
+  crSync();
+};
+window.crLoadCfg=async function(){
+  try{ const r=await crRpc('courier_cfg_get'); CR.cfg=r.cfg; CR.bot=r.bot; }catch(e){ const b=document.getElementById('crCfgBox'); if(b) b.innerHTML='<div class="no-data">'+escP(e.message)+'</div>'; return; }
+  crRenderCfg(); crRenderBot();
+};
+
+function crBadge(){
+  const late=CR.board.filter(j=>j.late||j.status==='problem').length, unread=CR.couriers.reduce((a,c)=>a+(c.unread||0),0);
+  const b=document.getElementById('crBadge'); if(!b) return; const n=late+unread; b.style.display=n?'inline':'none'; b.textContent=n;
+}
+
+// ---------- board ----------
+function jobById(order){ return CR.board.find(j=>j.order_id===order); }
+function orderOf(id){ return ((typeof onlineOrders!=='undefined'&&onlineOrders)||[]).find(o=>o.order_id===id)||{}; }
+function crRender(){
+  const el=document.getElementById('crBoard'); if(!el) return;
+  if(CR.err){ el.innerHTML='<div class="no-data">⚠️ '+escP(CR.err)+'</div>'; return; }
+  const act=CR.board.filter(j=>['offered','accepted','picked','problem'].includes(j.status));
+  el.innerHTML=act.length?act.map(crJobCard).join(''):'<div class="no-data">سفارشی پیش پیک‌ها نیست 👍<br><span style="font-size:12px">در تب «🛒 سفارش آنلاین» روی سفارش ارسالی «📣 ارسال برای پیک‌ها» را بزنید.</span></div>';
+  const hist=CR.board.filter(j=>['delivered','cancelled'].includes(j.status));
+  const h=document.getElementById('crHist');
+  if(h) h.innerHTML=hist.length?hist.map(j=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed var(--border);font-size:13px">
+      <span>🔖 ${escP(j.order_id)} — ${escP(j.courier||'—')} ${j.at_door?'📸':''}</span>
+      <span>${(ST[j.status]||ST.offered)[0]} ${tm(j.delivered_at)} ${j.collected_amount?'· 💵 '+ft(j.collected_amount)+' ('+escP(j.pay_method||'')+')':''} ${j.has_photo?`<button class="btn btn-sm" style="background:none;border:1px solid var(--border)" onclick="crPhoto(${j.id})">📸 عکس</button>`:''}</span></div>`).join(''):'<div class="no-data">—</div>';
+  crRenderList();
+}
+function crJobCard(j){
+  const o=orderOf(j.order_id), st=ST[j.status]||ST.offered;
+  const opts=CR.couriers.filter(c=>c.active).map(c=>`<option value="${c.id}">${escP(c.full_name)} ${c.online?'🟢':'⚪'} ${VEH[c.vehicle]||''}</option>`).join('');
+  return `<div style="border:1px solid ${j.late||j.status==='problem'?'var(--red)':'var(--border)'};border-radius:10px;padding:10px;margin-bottom:8px;${j.late?'background:#fff6f5':''}">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+      <b>🔖 ${escP(j.order_id)} ${o.customer_name?'— 👤 '+escP(o.customer_name):''}</b>
+      <span style="font-size:11px;background:${st[1]};color:${st[2]};padding:2px 8px;border-radius:20px">${st[0]}</span></div>
+    <div style="font-size:12px;color:var(--gray);margin-top:4px">${o.address?'📍 '+escP(o.address)+' · ':''}${VEH[j.vehicle_req]||''} · 💰 پیک: ${ft(j.pay_amount)} · ${j.collect_amount?'💵 دریافت از مشتری: '+ft(j.collect_amount):'💳 پرداخت شده'}</div>
+    <div style="font-size:12px;margin-top:4px">
+      ${j.status==='offered'?`فرستاده شد ${ago(j.offered_at)}${j.offer_count>1?' (بار '+j.offer_count+')':''}${j.late?' — <b style="color:var(--red)">⏰ هنوز هیچ پیکی قبول نکرده!</b>':''}`:''}
+      ${j.courier?`🛵 <b>${escP(j.courier)}</b> · قبول ${tm(j.accepted_at)}${j.picked_at?' · تحویل گرفت '+tm(j.picked_at):''}${j.eta_min?' · حدود '+j.eta_min+' دقیقه':''}`:''}
+      ${j.problem?`<div style="color:var(--red);margin-top:3px">⚠️ ${escP(j.problem)}</div>`:''}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+      ${['offered','accepted','problem'].includes(j.status)?`<select class="fi" id="crAs${j.id}" style="padding:5px 8px;font-size:12px"><option value="">👉 دادن به پیک…</option>${opts}</select>
+        <button class="btn btn-blue btn-sm" onclick="crAssign(${j.id})">ثبت</button>`:''}
+      ${['offered','accepted'].includes(j.status)?`<button class="btn btn-sm" style="background:var(--orange);color:#fff" onclick="crReoffer(${j.id})">📣 دوباره برای همه</button>`:''}
+      ${['accepted','picked','problem'].includes(j.status)?`<button class="btn btn-green btn-sm" onclick="crMarkDelivered(${j.id},${j.collect_amount||0})">✅ تحویل شد (ثبت دستی)</button>`:''}
+      <button class="btn btn-red btn-sm" onclick="crCancelJob(${j.id})">✖ برداشتن از پیک‌ها</button>
+    </div></div>`;
+}
+window.crPhoto=async function(id){ try{ const p=await crRpc('job_photo',{p_job:id}); crOpenModal(`<h3>📸 عکس تحویل پشت در</h3><img src="${escP(p)}" style="width:100%;border-radius:8px"><div class="modal-btns"><button class="btn btn-gray" onclick="crClose()">بستن</button></div>`); }catch(e){ alert('❌ '+e.message); } };
+window.crAssign=async function(id){ const v=document.getElementById('crAs'+id)?.value; if(!v) return; try{ await crRpc('job_assign',{p_job:id,p_courier:+v}); showToast('👉 به پیک داده شد','ok'); }catch(e){ alert('❌ '+e.message); } crLoad(); };
+window.crReoffer=async function(id){ try{ const r=await crRpc('job_reoffer',{p_job:id}); showToast('📣 دوباره فرستاده شد — '+(r.notified||0)+' پیک در تلگرام','ok'); }catch(e){ alert('❌ '+e.message); } crLoad(); };
+window.crCancelJob=async function(id){ if(!confirm('این سفارش از پیک‌ها برداشته شود؟\n(خود سفارش لغو نمی‌شود؛ می‌توانید دوباره بفرستید یا خودتان ارسال کنید.)')) return; try{ await crRpc('job_cancel',{p_job:id}); }catch(e){ alert('❌ '+e.message); } crLoad(); };
+window.crMarkDelivered=async function(id,collect){
+  let method='prepaid', amt=0;
+  if(collect>0){ const m=prompt('پیک پول را چطور گرفت؟ بنویسید: cash یا revolut','cash'); if(m===null) return; method=(m||'cash').trim().toLowerCase();
+    const a=prompt('مبلغ دریافتی (Ft):',String(collect)); if(a===null) return; amt=parseInt(a,10)||collect; }
+  try{ await crRpc('job_mark_delivered',{p_job:id,p_method:method,p_amount:amt}); }catch(e){ alert('❌ '+e.message); return; }
+  crLoad();
+};
+
+// ---------- couriers list ----------
+function crRenderList(){
+  const el=document.getElementById('crList'); if(!el) return;
+  if(!CR.couriers.length){ el.innerHTML='<div class="no-data">هنوز پیکی ثبت نشده. «➕ پیک جدید» را بزنید.</div>'; return; }
+  el.innerHTML=CR.couriers.map(c=>`<div style="display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;${c.active?'':'opacity:.55'}">
+     ${c.photo?`<img src="${escP(c.photo)}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;flex:none">`:'<div style="width:54px;height:54px;border-radius:50%;background:#eee;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none">🛵</div>'}
+     <div style="flex:1;min-width:0">
+       <div style="font-weight:700">${escP(c.full_name)} <span style="font-size:12px;color:var(--gray)">@${escP(c.username)} · ${VEH[c.vehicle]||''}</span></div>
+       <div style="font-size:12px;margin-top:2px">${c.active?(c.online?'🟢 سر کار':'⚪ خاموش'):'⛔ غیرفعال'} ${c.online_changed_at?'· از '+tm(c.online_changed_at):''} · ${c.tg_linked?'📲 تلگرام وصل':'<span style="color:var(--red)">تلگرام وصل نیست</span>'} ${c.last_seen_at?'· آخرین بار '+ago(c.last_seen_at):''}</div>
+       <div style="font-size:12px;color:var(--gray);margin-top:2px">امروز ${c.today||0} تحویل · در جریان ${c.active_jobs||0}${c.pos?` · 📍 <a href="https://www.google.com/maps?q=${c.pos.lat},${c.pos.lng}" target="_blank">موقعیت (${ago(c.pos.at)})</a>`:''}</div>
+       <div style="font-size:13px;margin-top:4px">💵 پول مشتری پیش پیک: <b>${ft(c.cash_held)}</b> (${c.cash_jobs||0} سفارش) · 💰 دستمزد تسویه‌نشده: <b>${ft(c.pay_unsettled)}</b></div>
+       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+         <button class="btn btn-blue btn-sm" onclick="crEdit(${c.id})">✏️ ویرایش</button>
+         ${c.cash_jobs?`<button class="btn btn-green btn-sm" onclick="crSettle(${c.id})">🧾 تسویه</button>`:''}
+         <button class="btn btn-sm" style="background:#6a45c2;color:#fff" onclick="crChat(${c.id})">💬 پیام ${c.unread?`<span style="background:var(--red);border-radius:10px;padding:0 6px">${c.unread}</span>`:''}</button>
+         <button class="btn btn-sm" style="background:#c9a84c;color:#fff" onclick="crBonus(${c.id})">🎉 بونوس</button>
+         ${!c.tg_linked&&c.tg_link?`<button class="btn btn-sm" style="background:#eaf4fb;color:#1c5f8c" onclick="crCopy('${escP(c.tg_link)}')">📋 لینک تلگرام پیک</button>`:''}
+       </div></div></div>`).join('');
+}
+window.crCopy=function(t){ try{ navigator.clipboard.writeText(t); showToast('📋 کپی شد — برای پیک بفرستید','ok'); }catch(e){ prompt('کپی کنید:',t); } };
+window.crSettle=async function(id){
+  const c=CR.couriers.find(x=>x.id===id); if(!c) return;
+  if(!confirm(`تسویه با ${c.full_name}:\nپول مشتری‌ها که باید به فروشگاه بدهد: ${ft(c.cash_held)} (${c.cash_jobs} سفارش)\nدستمزد او برای همین سفارش‌ها: ${ft(c.pay_unsettled)}\n\nحساب این سفارش‌ها بسته شود؟`)) return;
+  try{ const r=await crRpc('cash_settle',{p_courier:id,p_note:null}); showToast('🧾 تسویه ثبت شد: '+ft(r.amount),'ok'); }catch(e){ alert('❌ '+e.message); }
+  crLoad();
+};
+window.crBonus=async function(id){
+  const c=CR.couriers.find(x=>x.id===id); if(!c) return;
+  const a=prompt('🎉 بونوس برای '+c.full_name+'\nمبلغ (Ft):',''); if(!a) return;
+  const r=prompt('دلیل بونوس (پیک این را می‌بیند) — مثلاً: ۳۰ تحویل در دسامبر',''); if(!r) return;
+  try{ await crRpc('courier_bonus_add',{p_courier:id,p_amount:parseInt(a,10)||0,p_reason:r}); showToast('🎉 بونوس ثبت شد','ok'); }catch(e){ alert('❌ '+e.message); }
+};
+
+// ---------- add / edit courier ----------
+let crPhotoData=undefined;
+window.crEdit=function(id){
+  const c=CR.couriers.find(x=>x.id===id)||{vehicle:'moto',lang:'fa',active:true};
+  crPhotoData=undefined;
+  crOpenModal(`<h3>${id?'✏️ ویرایش پیک':'➕ پیک جدید'}</h3>
+    <div style="text-align:center;margin-bottom:8px"><img id="crPh" src="${escP(c.photo||'')}" style="width:90px;height:90px;border-radius:50%;object-fit:cover;background:#eee;${c.photo?'':'display:none'}">
+      <div><label class="btn btn-sm" style="background:#eee;display:inline-block;margin-top:6px;cursor:pointer">📷 عکس پیک<input type="file" accept="image/*" style="display:none" onchange="crPickPhoto(this)"></label></div></div>
+    <input id="crFn" class="fi" style="width:100%;margin-bottom:8px" placeholder="نام و نام خانوادگی" value="${escP(c.full_name||'')}">
+    <input id="crUn" class="fi" style="width:100%;margin-bottom:8px;direction:ltr" placeholder="نام کاربری (انگلیسی، مثل reza)" value="${escP(c.username||'')}" autocapitalize="none">
+    <input id="crPw" class="fi" style="width:100%;margin-bottom:8px;direction:ltr" placeholder="${id?'رمز جدید (خالی = بدون تغییر)':'رمز (حداقل ۶ حرف)'}">
+    <input id="crPhn" class="fi" style="width:100%;margin-bottom:8px;direction:ltr" placeholder="تلفن پیک (اختیاری)" value="${escP(c.phone||'')}">
+    <div style="font-size:12px;color:var(--gray)">وسیله</div>
+    <select id="crVh" class="fi" style="width:100%;margin-bottom:8px">${['bike','moto','car'].map(v=>`<option value="${v}" ${c.vehicle===v?'selected':''}>${VEH[v]}</option>`).join('')}</select>
+    <div style="font-size:12px;color:var(--gray)">زبان پیام‌های تلگرام</div>
+    <select id="crLg" class="fi" style="width:100%;margin-bottom:8px">${[['fa','فارسی'],['en','English'],['hu','Magyar']].map(([k,n])=>`<option value="${k}" ${c.lang===k?'selected':''}>${n}</option>`).join('')}</select>
+    <input id="crNt" class="fi" style="width:100%;margin-bottom:8px" placeholder="یادداشت (فقط فروشگاه می‌بیند)" value="${escP(c.note||'')}">
+    <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="crAc" ${c.active!==false?'checked':''}> فعال (اگر خاموش شود، پیک دیگر نمی‌تواند وارد شود)</label>
+    <div class="modal-btns"><button class="btn btn-green" onclick="crSave(${id||'null'})">✅ ذخیره</button><button class="btn btn-gray" onclick="crClose()">انصراف</button></div>`);
+};
+window.crPickPhoto=function(inp){
+  const f=inp.files&&inp.files[0]; if(!f) return; const img=new Image(), u=URL.createObjectURL(f);
+  img.onload=()=>{ const s=320/Math.max(img.naturalWidth,img.naturalHeight), w=Math.round(img.naturalWidth*Math.min(1,s)), h=Math.round(img.naturalHeight*Math.min(1,s));
+    const cv=document.createElement('canvas'); cv.width=w; cv.height=h; cv.getContext('2d').drawImage(img,0,0,w,h); crPhotoData=cv.toDataURL('image/jpeg',.8); URL.revokeObjectURL(u);
+    const p=document.getElementById('crPh'); p.src=crPhotoData; p.style.display=''; };
+  img.src=u;
+};
+window.crSave=async function(id){
+  const p={id:id||null,full_name:document.getElementById('crFn').value.trim(),username:document.getElementById('crUn').value.trim().toLowerCase(),
+    password:document.getElementById('crPw').value,phone:document.getElementById('crPhn').value.trim(),vehicle:document.getElementById('crVh').value,
+    lang:document.getElementById('crLg').value,note:document.getElementById('crNt').value.trim(),active:document.getElementById('crAc').checked};
+  if(crPhotoData!==undefined) p.photo=crPhotoData;
+  try{ const r=await crRpc('courier_save',{p}); crClose();
+    showToast(id?'✅ ذخیره شد':'✅ پیک ثبت شد — نام کاربری و رمز را به او بدهید','ok');
+    if(!id&&p.password) alert('✅ پیک ثبت شد.\n\nبرای پیک بفرستید:\n🌐 https://aradimcf.com/courier/\n👤 نام کاربری: '+r.username+'\n🔑 رمز: '+p.password+'\n\nبعد از ورود، در ⚙️ تنظیمات برنامه «📲 اتصال تلگرام» را بزند.');
+  }catch(e){ alert('❌ '+e.message); return; }
+  crLoad();
+};
+
+// ---------- support chat ----------
+window.crChat=async function(id){
+  const c=CR.couriers.find(x=>x.id===id); if(!c) return;
+  let r; try{ r=await db.from('courier_messages').select('*').eq('courier_id',id).order('created_at',{ascending:false}).limit(40); }catch(e){ r={error:e}; }
+  const msgs=(r.data||[]).reverse();
+  crOpenModal(`<h3>💬 ${escP(c.full_name)}</h3>
+    <div id="crMsgs" style="max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${msgs.length?msgs.map(m=>`<div style="max-width:85%;padding:7px 10px;border-radius:10px;font-size:13px;white-space:pre-wrap;${m.from_shop?'align-self:flex-start;background:var(--green-l)':'align-self:flex-end;background:#f2f2f2'}">${m.from_shop?'🏪 ':'🛵 '}${escP(m.body)}<div style="font-size:10px;color:var(--gray)">${new Date(m.created_at).toLocaleString('fa-IR')}${m.via==='telegram'?' · تلگرام':''}</div></div>`).join(''):'<div class="no-data">پیامی نیست</div>'}</div>
+    <textarea id="crMsgIn" class="fi" rows="2" style="width:100%" placeholder="جواب به پیک…"></textarea>
+    <div class="modal-btns"><button class="btn btn-green" onclick="crReply(${id})">📤 ارسال</button>${c.phone?`<a class="btn btn-blue" href="tel:${escP(c.phone)}" style="text-decoration:none">📞 تماس</a>`:''}<button class="btn btn-gray" onclick="crClose()">بستن</button></div>`);
+  const b=document.getElementById('crMsgs'); b.scrollTop=b.scrollHeight;
+};
+window.crReply=async function(id){ const v=document.getElementById('crMsgIn').value.trim(); if(!v) return;
+  try{ await crRpc('courier_shop_reply',{p_courier:id,p_body:v}); showToast('📤 فرستاده شد','ok'); }catch(e){ alert('❌ '+e.message); return; }
+  await crLoad(true); crChat(id); };
+
+// ---------- bot + settings ----------
+function crRenderBot(){
+  const el=document.getElementById('crBot'); if(!el) return; const b=CR.bot||{};
+  el.innerHTML=b.connected?`<div style="font-size:13px;line-height:1.9">✅ ربات وصل است: <b>@${escP(b.username)}</b><br>
+      چت‌های فروشگاه که پیام می‌گیرند: <b>${b.shop_chats||0}</b><br>
+      ${b.shop_link?`برای اینکه این گوشی/کامپیوتر پیام‌های پیک‌ها (قبول، تحویل، مشکل، هشدار ۱۵ دقیقه) را در تلگرام بگیرد: <a href="${escP(b.shop_link)}" target="_blank">👉 این لینک را باز کنید و Start بزنید</a>`:''}</div>
+      <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--gray)">تغییر ربات</summary>${crBotForm(b)}</details>`
+    :`<div style="font-size:13px;line-height:1.9;margin-bottom:8px">۱) در تلگرام <b>@BotFather</b> را باز کنید → <code>/newbot</code> → اسم: ARÁDI Courier → یوزرنیم مثل <code>AradiCourierBot</code>.<br>۲) توکنی که BotFather می‌دهد را اینجا بگذارید.</div>${crBotForm(b)}`;
+}
+function crBotForm(b){ return `<input id="crBt" class="fi" style="width:100%;margin:6px 0;direction:ltr" placeholder="توکن ربات (123456789:AA…)" autocomplete="off">
+  <input id="crBu" class="fi" style="width:100%;margin-bottom:6px;direction:ltr" placeholder="یوزرنیم ربات (مثل AradiCourierBot)" value="${escP(b.username||'')}">
+  <button class="btn btn-green btn-sm" onclick="crBotSave()">🔗 وصل کن</button>`; }
+window.crBotSave=async function(){
+  const t=document.getElementById('crBt').value.trim(), u=document.getElementById('crBu').value.trim();
+  if(!t||!u){ showToast('توکن و یوزرنیم را بنویسید','err'); return; }
+  try{ const r=await crRpc('courier_bot_setup',{p_token:t,p_username:u,p_fn_url:null}); CR.cfg=r.cfg; CR.bot=r.bot; showToast('✅ ربات وصل شد','ok'); }catch(e){ alert('❌ '+e.message); return; }
+  crRenderBot(); crLoad(true);
+};
+function crRenderCfg(){
+  const el=document.getElementById('crCfgBox'); if(!el||!CR.cfg) return; const c=CR.cfg, v=c.vehicles||{}, s=c.suggest||{};
+  const vrow=k=>`<tr><td>${VEH[k]}</td><td><input class="fi" type="number" id="crX_${k}" value="${(v[k]||{}).extra||0}" style="width:90px"></td><td><input class="fi" type="number" step="0.5" id="crK_${k}" value="${(v[k]||{}).min_per_km||3}" style="width:70px"></td><td><input class="fi" type="number" id="crB_${k}" value="${(v[k]||{}).base_min||10}" style="width:70px"></td></tr>`;
+  el.innerHTML=`<div style="font-size:13px;line-height:1.9">
+    دستمزد پیک همان «هزینهٔ پیک» بالاست (۱۰٪ / ۱۵٪). برای هر وسیله می‌توانید مبلغ اضافه بگذارید (فعلاً ۰). موقع ارسال هم قابل تغییر است.</div>
+    <table style="width:100%;font-size:12px;margin:8px 0"><tr style="color:var(--gray)"><td>وسیله</td><td>اضافه به دستمزد (Ft)</td><td>دقیقه برای هر km</td><td>دقیقهٔ ثابت</td></tr>${['bike','moto','car'].map(vrow).join('')}</table>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px;align-items:center">
+      <label>⏰ هشدار اگر کسی قبول نکرد بعد از <input class="fi" type="number" id="crAl" value="${c.alert_min||15}" style="width:60px"> دقیقه</label>
+      <label>🔒 اطلاعات مشتری <input class="fi" type="number" id="crHh" value="${c.hide_hours||3}" style="width:60px"> ساعت بعد از تحویل از گوشی پیک پاک شود</label></div>
+    <div style="font-size:13px;margin-top:8px">🚦 پیشنهاد وسیله: ماشین از <input class="fi" type="number" id="crSc" value="${s.car_items||20}" style="width:60px"> قلم یا <input class="fi" type="number" id="crSt" value="${s.car_total||60000}" style="width:90px"> Ft؛
+      موتور/ماشین از <input class="fi" type="number" id="crSm" value="${s.moto_items||6}" style="width:60px"> قلم یا بیشتر از <input class="fi" type="number" id="crSk" value="${s.bike_max_km||4}" style="width:60px"> km</div>
+    <button class="btn btn-green btn-sm" style="margin-top:10px" onclick="crCfgSave()">💾 ذخیره</button>`;
+}
+window.crCfgSave=async function(){
+  const n=(id,d)=>{ const x=parseFloat(document.getElementById(id).value); return isNaN(x)?d:x; };
+  const vehicles={}; ['bike','moto','car'].forEach(k=>vehicles[k]={extra:Math.round(n('crX_'+k,0)),min_per_km:n('crK_'+k,3),base_min:Math.round(n('crB_'+k,10))});
+  const p={vehicles,alert_min:Math.max(3,Math.round(n('crAl',15))),hide_hours:Math.max(1,Math.round(n('crHh',3))),
+    suggest:{car_items:Math.round(n('crSc',20)),car_total:Math.round(n('crSt',60000)),moto_items:Math.round(n('crSm',6)),bike_max_km:n('crSk',4)}};
+  try{ CR.cfg=await crRpc('courier_cfg_set',{p}); showToast('💾 ذخیره شد','ok'); }catch(e){ alert('❌ '+e.message); }
+};
+
+// ---------- dispatch from the online-order card ----------
+window.crDispatch=async function(orderId){
+  let s; try{ s=await crRpc('courier_suggest',{p_order:orderId}); }catch(e){ alert('❌ '+e.message); return; }
+  const on=CR.couriers.filter(c=>c.active&&c.online);
+  crOpenModal(`<h3>📣 ارسال سفارش ${escP(orderId)} برای پیک‌ها</h3>
+    <div style="font-size:13px;color:var(--gray);margin-bottom:8px">${s.items} قلم · ${ft(s.total)}${s.km!=null?' · '+(+s.km).toFixed(1)+' km':''}</div>
+    <div style="font-size:13px;font-weight:700">کدام وسیله؟ <span style="font-weight:400;color:var(--gray)">(پیشنهاد: ${VEH[s.vehicle]})</span></div>
+    <div id="crVsel" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px">${['any','bike','moto','car','moto_car'].map(v=>`<button class="btn btn-sm" data-v="${v}" onclick="crPickV('${v}')" style="border:2px solid ${v===s.vehicle?'var(--green)':'var(--border)'};background:${v===s.vehicle?'var(--green-l)':'#fff'}">${VEH[v]}</button>`).join('')}</div>
+    <div style="font-size:13px">💰 دستمزد پیک (Ft)</div><input id="crDp" class="fi" type="number" style="width:100%;margin-bottom:6px" value="${s.pay}">
+    <div style="font-size:12px;color:var(--gray);margin-bottom:6px">💵 پیک از مشتری می‌گیرد: <b>${s.collect?ft(s.collect):'هیچ (پرداخت شده)'}</b></div>
+    <div style="font-size:13px">⏰ زمان تحویل گرفتن از فروشگاه (اختیاری)</div><input id="crDt" class="fi" type="datetime-local" style="width:100%;margin-bottom:6px">
+    <input id="crDn" class="fi" style="width:100%" placeholder="یادداشت برای پیک (اختیاری) — مثلاً: کیسهٔ برنج سنگین است">
+    <div style="font-size:12px;margin-top:8px;color:${on.length?'var(--green)':'var(--red)'}">${on.length?'🟢 '+on.length+' پیک الان سر کار است: '+on.map(c=>escP(c.full_name)).join('، '):'⚪ الان هیچ پیکی روشن نیست — سفارش فرستاده می‌شود ولی ممکن است کسی نبیند.'}</div>
+    <div class="modal-btns"><button class="btn btn-green" id="crDgo" onclick="crDispatchGo('${escP(orderId)}')">📣 بفرست</button><button class="btn btn-gray" onclick="crClose()">انصراف</button></div>`);
+  window._crV=s.vehicle; window._crPay0=s.pay;
+  // suggest a pick-up time: 30 minutes before the customer's window starts (not in the past)
+  try{ const o=orderOf(orderId), m=String(o.time_slot||'').match(/(\d{4}-\d{2}-\d{2})\D+(\d{1,2}):(\d{2})/);
+    if(m){ let d=new Date(m[1]+'T'+m[2].padStart(2,'0')+':'+m[3]+':00'); d=new Date(d.getTime()-30*60000);
+      const min=new Date(Date.now()+10*60000); if(d<min) d=min; d.setMinutes(Math.ceil(d.getMinutes()/5)*5,0,0);
+      const pad=n=>String(n).padStart(2,'0'); document.getElementById('crDt').value=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes()); } }catch(e){}
+};
+window.crPickV=function(v){ window._crV=v; document.querySelectorAll('#crVsel button').forEach(b=>{ const on=b.dataset.v===v; b.style.borderColor=on?'var(--green)':'var(--border)'; b.style.background=on?'var(--green-l)':'#fff'; }); };
+window.crDispatchGo=async function(orderId){
+  const btn=document.getElementById('crDgo'); btn.disabled=true;
+  const pay=parseInt(document.getElementById('crDp').value,10), dt=document.getElementById('crDt').value, note=document.getElementById('crDn').value.trim();
+  try{ const r=await crRpc('dispatch_order',{p_order:orderId,p_vehicle:window._crV||'any',p_pay:isNaN(pay)?null:pay,p_pickup_at:dt?new Date(dt).toISOString():null,p_note:note||null});
+    crClose(); showToast('📣 برای پیک‌ها فرستاده شد — '+(r.notified||0)+' نفر در تلگرام خبر گرفتند',r.notified?'ok':'warn');
+  }catch(e){ btn.disabled=false; alert('❌ '+e.message); return; }
+  crLoad();
+};
+
+// order card: courier line + button
+const _ro=renderOnlineOrders;
+renderOnlineOrders=function(){
+  const r=_ro.apply(this,arguments);
+  try{
+    const el=document.getElementById('onlineList'); if(!el) return r;
+    const f=document.getElementById('onlineFilter')?.value||'new';
+    const list=(onlineOrders||[]).filter(o=>f==='all'||(o.status||'new')===f);
+    [...el.children].forEach((card,i)=>{ const o=list[i]; if(!o||!card.insertAdjacentHTML||o.delivery_type!=='delivery') return;
+      card.querySelector('.cr-line')?.remove();
+      const j=jobById(o.order_id); let h='';
+      if(j&&j.status!=='cancelled'){ const st=ST[j.status]||ST.offered;
+        h=`<div class="cr-line" style="margin-top:8px;padding:7px 10px;border-radius:8px;font-size:13px;background:${st[1]};color:${st[2]}">${st[0]}${j.courier?' — 🛵 <b>'+escP(j.courier)+'</b>':''}${j.status==='offered'?' · '+ago(j.offered_at):''}${j.late?' · <b>⏰ هیچ پیکی قبول نکرده!</b>':''}${j.problem?' · ⚠️ '+escP(j.problem):''}
+            <a href="#" onclick="showPage('couriers',document.getElementById('crTab'));return false" style="margin-inline-start:6px">جزئیات</a></div>`;
+      } else if((o.status||'new')==='new'&&CR.loaded&&!CR.err){
+        h=`<div class="cr-line" style="margin-top:8px"><button class="btn btn-sm" style="background:#e67e22;color:#fff;width:100%;padding:9px;font-size:13px" onclick="crDispatch('${escP(o.order_id)}')">📣 تأیید و ارسال برای پیک‌ها</button></div>`;
+      }
+      if(h) card.insertAdjacentHTML('beforeend',h);
+    });
+  }catch(e){ console.log('cr card',e); }
+  return r;
+};
+
+// ---------- keep POS in step: sale record + stock after courier delivery; shipped flag ----------
+async function crFresh(id){ try{ const r=await db.from('catalog_orders').select('order_id,status,shipped_at').eq('order_id',id).maybeSingle(); return r.data||null; }catch(e){ return null; } }
+async function crSync(){
+  if(CR.syncing) return; CR.syncing=true;
+  try{
+    for(const j of CR.board){
+      const prev=CR.lastState[j.id]; CR.lastState[j.id]=j.status;
+      if(prev&&prev!==j.status){
+        if(j.status==='accepted') showToast('🛵 '+(j.courier||'پیک')+' سفارش '+j.order_id+' را قبول کرد','ok');
+        if(j.status==='delivered') showToast('✅ سفارش '+j.order_id+' تحویل شد','ok');
+        if(j.status==='problem'){ showToast('⚠️ مشکل در سفارش '+j.order_id,'err'); try{ ringOrderBell(false); }catch(e){} }
+      }
+      if(j.late&&!CR.lastLate.has(j.id)){ CR.lastLate.add(j.id); showToast('⏰ هیچ پیکی سفارش '+j.order_id+' را قبول نکرد!','err'); try{ ringOrderBell(false); }catch(e){} }
+      if(j.status==='delivered'&&!j.sale_claimed){
+        const fr=await crFresh(j.order_id);
+        if(fr&&(fr.status||'new')==='new'&&!CR.fixed['m'+j.id]){ CR.fixed['m'+j.id]=1; try{ await db.rpc('mark_order',{p_order:j.order_id,p_status:'delivered'}); }catch(e){} }
+        let claim=false; try{ claim=await crRpc('courier_sale_claim',{p_order:j.order_id}); }catch(e){}
+        if(claim){ try{ await recordOnlineSale(j.order_id); }catch(e){ console.log('sale',e); } j.sale_claimed=true; try{ await reloadOnlineOrders(); }catch(e){} }
+      }
+      if(j.status==='picked'&&!CR.fixed['s'+j.id]){ CR.fixed['s'+j.id]=1;
+        const fr=await crFresh(j.order_id); if(fr&&!fr.shipped_at&&(fr.status||'new')==='new'){ try{ await db.rpc('ship_order',{p_order:j.order_id}); }catch(e){} } }
+    }
+  } finally{ CR.syncing=false; }
+}
+
+// ---------- start ----------
+crInit();
+setTimeout(()=>crLoad(true),2500);
+CR.timer=setInterval(()=>{ if(!document.hidden) crLoad(true); },30000);
+try{ db.channel('courier-jobs').on('postgres_changes',{event:'*',schema:'public',table:'delivery_jobs'},()=>{ clearTimeout(CR._rt); CR._rt=setTimeout(()=>crLoad(true),700); })
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'courier_messages'},p=>{ if(p.new&&!p.new.from_shop){ showToast('💬 پیام از پیک: '+(p.new.body||'').slice(0,60),'ok'); try{ ringOrderBell(false); }catch(e){} crLoad(true); } }).subscribe(); }catch(e){}
+})();
+</script>
+
 <script>window.AZRIM_SRC='pos';(function(){var ps=document.querySelectorAll('.page');var last=ps[ps.length-1];AZRIM_CREDIT(last,'afterend');var c=document.getElementById('azrimCredit');if(c){c.style.padding='16px 8px 18px';c.style.clear='both';}})();</script>
 
 </body>
