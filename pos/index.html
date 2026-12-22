@@ -5020,6 +5020,47 @@ window.showPage=function(name,el){ const r=_showPageV20(name,el); if(name==='crm
 })();
 </script>
 
+<!-- ===== v23: voice + zero stock (the stock question must not hide behind the voice window) ===== -->
+<style>#v21Stock{z-index:9600!important}</style>
+<script>
+(function(){
+  if(typeof voiceAdd!=='function') return;
+  const Q=[]; let busy=false;
+  const _va=voiceAdd;
+  voiceAdd=function(p,qty){
+    qty=Math.max(1,Number(qty)||1);
+    let bid=''; const bl=activeBatchesFor(p.id);
+    if(bl.length){ bl.sort((a,b)=>String(a.expiry_date||'9999').localeCompare(String(b.expiry_date||'9999'))); bid=bl[0].id; }
+    const b=bid!==''?batches.find(x=>String(x.id)===String(bid)):null;
+    const stock=b?b.stock:p.stock, tracked=stock!==null&&stock!==undefined&&stock!=='';
+    const key=cartKey(p.id,bid===''?null:bid), have=(cart.find(c=>c.key===key)||{}).qty||0;
+    const need=tracked&&(Number(stock)<=0||have+qty>Number(stock))&&!(window.v21OkHas&&v21OkHas(key));
+    if(!need) return _va(p,qty);
+    // add now (so the voice order goes on), then ask; «no» takes it out again
+    window._v21Force=true; let ok; try{ ok=_va(p,qty); } finally { window._v21Force=false; }
+    if(ok){ Q.push({p,qty,key,stock,name:(cart.find(c=>c.key===key)||{}).name||p.name}); setTimeout(next,700); }
+    return ok;
+  };
+  function next(){
+    if(busy||!Q.length) return;
+    busy=true; const x=Q[0];
+    document.getElementById('v21StockBox').innerHTML=`${x.p.image_url?`<img src="${escP(x.p.image_url)}" alt="" onerror="this.style.display='none'">`:'<div style="font-size:70px">📦</div>'}
+      <div class="nm">${escP(x.name)} × ${x.qty}</div>
+      <div class="q">⚠️ موجودی این محصول در سیستم ${Number(x.stock)>0?'فقط '+escP(String(x.stock))+' عدد است':'صفر است'}.<br>آیا همین محصول درست است و در فروش بماند؟</div>
+      <button class="btn btn-green btn-full" onclick="v23StockKeep()">✅ بله، درست است</button>
+      <button class="btn btn-full" style="margin-top:10px;background:#fff;color:#c0392b;border:2px solid #c0392b" onclick="v23StockDrop()">✏️ نه، از سبد بردار</button>`;
+    document.getElementById('v21Stock').classList.add('open');
+  }
+  function done(){ Q.shift(); busy=false; document.getElementById('v21Stock').classList.remove('open'); if(Q.length) setTimeout(next,250); else { try{ focusBarcode(); }catch(e){} } }
+  window.v23StockKeep=function(){ done(); };
+  window.v23StockDrop=function(){ const x=Q[0];
+    if(x){ const l=cart.find(c=>c.key===x.key); if(l){ l.qty-=x.qty; if(l.qty<=0) cart=cart.filter(c=>c!==l); renderCart(); }
+      try{ window._v21Ok&&window._v21Ok.delete(x.key); }catch(e){} showFlash('↩️ '+x.name+' برداشته شد','warn'); }
+    done(); };
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&busy&&document.getElementById('v21Stock').classList.contains('open')){ e.preventDefault(); e.stopImmediatePropagation(); v23StockDrop(); } },true);
+})();
+</script>
+
 <!-- AZRIM credit (POS) -->
 <style id="azrimCreditCss">
 .azc{display:flex;align-items:center;justify-content:center;gap:7px;font:500 11.5px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#9A8F80;text-decoration:none;opacity:.8;direction:ltr;padding:12px 8px;letter-spacing:.01em;transition:opacity .2s}
