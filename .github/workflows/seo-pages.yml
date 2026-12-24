@@ -1,0 +1,29 @@
+name: SEO pages
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 2 * * *'
+permissions:
+  contents: write
+  pages: write
+concurrency: seo-pages
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build pages from the live catalog
+        run: node seo/build.mjs
+      - name: Save and publish if something changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git config user.name "aradi-seo"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "SEO pages: update from catalog"
+          git pull --rebase
+          git push
+          # a push made with this token does not start a Pages build by itself
+          gh api -X POST "repos/${{ github.repository }}/pages/builds"

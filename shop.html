@@ -40,7 +40,9 @@
   --shadow:0 2px 12px rgba(0,0,0,0.08);
   --radius:12px;
 }
-body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:#222;direction:rtl;min-height:100vh}
+@font-face{font-family:VazirFa;src:url(/fonts/vazirmatn-arabic.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
+button,input,select,textarea{font-family:inherit}
+body{font-family:VazirFa,'Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:#222;direction:rtl;min-height:100vh}
 body.en,body.hu{direction:ltr}
 
 /* HEADER */
@@ -793,6 +795,24 @@ function categorize(name, dbCat){
 
 // ===== PRODUCT NAME TRANSLATION =====
 const nameTranslations = {
+  "ترشی بندری یک و یک":"Yek o Yek Bandari Mixed Pickle (Spicy)|Yek o Yek Bandari csípős vegyes savanyúság",
+  "ترشی لیته یک و یک":"Yek o Yek Liteh Pickle (Eggplant & Herbs)|Yek o Yek Liteh savanyúság (padlizsán és fűszernövények)",
+  "ترشی نازخاتون بادمجان بدر":"Badr Naz Khatoon Eggplant Pickle|Badr Naz Khatoon padlizsános savanyúság",
+  "چیپس سرکه نمکی چیتوز بزرگ":"Cheetoz Salt & Vinegar Potato Chips (Large)|Cheetoz sós-ecetes burgonyachips (nagy)",
+  "چیتوز موتوری اسنک پنیری بزرگ":"Cheetoz Motori Cheese Snack (Large)|Cheetoz Motori sajtos snack (nagy)",
+  "چیتوز موتوری طلایی بزرگ":"Cheetoz Golden Motori Corn Snack (Large)|Cheetoz Golden Motori kukoricasnack (nagy)",
+  "خیار شور ریز یک و یک":"Yek o Yek Small Pickled Cucumbers|Yek o Yek apró savanyú uborka",
+  "خیار شور ممتاز بدر یک و نیم کیلویی":"Badr Premium Pickled Cucumbers (1.5 kg)|Badr prémium savanyú uborka (1,5 kg)",
+  "دوغ سهند بدون گاز یک و نیم لیتری":"Sahand Still Doogh Yogurt Drink (1.5 L)|Sahand szénsavmentes doogh joghurtital (1,5 l)",
+  "زیتون پرورده بدر":"Badr Marinated Olives with Pomegranate & Walnut (Zeytoon Parvardeh)|Badr pácolt olívabogyó gránátalmával és dióval (Zeytoon Parvardeh)",
+  "عرق گل گاوزبان":"Borage Flower Water (Aragh-e Gol Gavzaban)|Borágóvirág-víz (Aragh-e Gol Gavzaban)",
+  "گلپر گلستان":"Golestan Golpar (Persian Hogweed)|Golestan golpar (perzsa medvetalp fűszer)",
+  "لواشک آلبالوی ورقه ای نیم کیلویی":"Sour Cherry Fruit Leather Sheets (Lavashak, 500 g)|Meggyes gyümölcslap (Lavashak, 500 g)",
+  "لواشک انار ورقه ای نیم کیلویی":"Pomegranate Fruit Leather Sheets (Lavashak, 500 g)|Gránátalmás gyümölcslap (Lavashak, 500 g)",
+  "لواشک زرشک ورقه ای نیم کیلویی":"Barberry Fruit Leather Sheets (Lavashak, 500 g)|Sóskaborbolyás gyümölcslap (Lavashak, 500 g)",
+  "نبات زعفرانی کوچک سحرخیز":"Saharkhiz Saffron Rock Candy (Small)|Saharkhiz sáfrányos kandiscukor (kicsi)",
+  "برنج باسماتی آروین 1 کیلویی":"Arvin Basmati Rice (1 kg)|Arvin basmati rizs (1 kg)",
+  "پفک لینا لوله ای بزرگ":"Lina Large Tube Cheese Puffs|Lina nagy csöves sajtos kukoricapuffancs",
   // لبنیات / Dairy
   'ماست چکیده':'Strained Yogurt|Sűrített joghurt',
   'پنیر لیقوان':'Lighvan Cheese|Lighvan sajt',
@@ -963,8 +983,8 @@ function getProductName(p){
   const ov = catalogOverrides[p.id]||{};
   // Check manual overrides first
   if(currentLang === 'fa') return ov.name || p.name;
-  if(currentLang === 'en' && ov.name_en) return ov.name_en;
-  if(currentLang === 'hu' && ov.name_hu) return ov.name_hu;
+  if(currentLang === 'en' && ov.name_en && !/[؀-ۿ]/.test(ov.name_en)) return ov.name_en;
+  if(currentLang === 'hu' && ov.name_hu && !/[؀-ۿ]/.test(ov.name_hu)) return ov.name_hu;
   // Fall back to translation table
   const tr = nameTranslations[p.name];
   if(!tr) return ov.name || p.name;
@@ -1387,6 +1407,17 @@ function isOut(p){
   return (q!==null && q<=0) || isExpired(p.expire);
 }
 
+// Search in the Persian, English and Hungarian names at once; accents and Arabic/Persian letter forms do not matter.
+function normSearch(x){
+  return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u065f]/g,'')
+    .replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\s+/g,' ').trim();
+}
+function matchesSearch(p,q){
+  const ov=catalogOverrides[p.id]||{};
+  const hay=normSearch([p.name,ov.name,ov.name_en,ov.name_hu,(nameTranslations[p.name]||'').replace('|',' ')].filter(Boolean).join(' '));
+  return normSearch(q).split(' ').every(w=>hay.includes(w));
+}
+
 function renderProducts(){
   const t = T[currentLang];
   if(currentCat==='sale' && !hasSpecialOffers()) currentCat='all';   // the last offer just ended
@@ -1395,7 +1426,7 @@ function renderProducts(){
     if(p.price===null||p.price===undefined) return false;            // no price yet: not ready to be sold online
     if(currentCat==='sale'){ if(!isSpecialOffer(p)) return false; }
     else if(currentCat!=='all' && !p._cats.includes(currentCat)) return false;
-    if(searchQ && !p.name.includes(searchQ) && !(p.name.toLowerCase().includes(searchQ.toLowerCase()))) return false;
+    if(searchQ && !matchesSearch(p,searchQ)) return false;
     return true;
   });
   // Sort: special offers first, then other available products, then out of stock/expired
@@ -6165,5 +6196,20 @@ window.AZRIM_CREDIT=function(where,pos,extra){try{
 
 <script>window.AZRIM_SRC='shop';(function(){var m=document.querySelector('main');AZRIM_CREDIT(m,'afterend');var c=document.getElementById('azrimCredit');if(c){c.style.padding='18px 8px 110px';}})();</script>
 
+<script>
+// Links from the product pages: /shop?p=ID opens the catalog on that product.
+(function(){
+  const id=new URLSearchParams(location.search).get('p'); if(!id||!/^\d+$/.test(id)) return;
+  let n=0; const iv=setInterval(()=>{
+    if(++n>80) return clearInterval(iv);
+    if(!products.length||document.getElementById('mainContent').style.display==='none') return;
+    clearInterval(iv);
+    setTimeout(()=>{ const p=products.find(x=>String(x.id)===id); if(!p) return;
+      const name=getProductName(p); const i=document.getElementById('searchInput'); if(i) i.value=name; searchQ=name; renderProducts();
+      const g=document.querySelector('.products-grid'); if(g) g.scrollIntoView({block:'center'});
+    },900);
+  },250);
+})();
+</script>
 </body>
 </html>
