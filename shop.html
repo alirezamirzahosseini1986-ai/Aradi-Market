@@ -611,18 +611,18 @@ body.en .cart-sidebar.open,body.hu .cart-sidebar.open{transform:translateX(0)}
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
           <div class="delivery-opt selected" id="pay-cash" onclick="selectPayment('cash')" style="padding:10px;text-align:center;cursor:pointer">
             <div style="font-size:20px;margin-bottom:4px">💵</div>
-            <div style="font-size:12px;font-weight:600">نقدی</div>
-            <div style="font-size:10px;color:var(--gray)">Cash</div>
+            <div style="font-size:12px;font-weight:600" id="payName-cash">نقدی</div>
+            <div style="font-size:10px;color:var(--gray)" id="paySub-cash">Cash</div>
           </div>
           <div class="delivery-opt" id="pay-revolut" onclick="selectPayment('revolut')" style="padding:10px;text-align:center;cursor:pointer">
             <div style="font-size:20px;margin-bottom:4px">📱</div>
-            <div style="font-size:12px;font-weight:600">رولوت</div>
-            <div style="font-size:10px;color:var(--gray)">Revolut</div>
+            <div style="font-size:12px;font-weight:600" id="payName-revolut">رولوت</div>
+            <div style="font-size:10px;color:var(--gray)" id="paySub-revolut">Revolut</div>
           </div>
           <div class="delivery-opt" id="pay-wise" onclick="selectPayment('wise')" style="padding:10px;text-align:center;cursor:pointer">
             <div style="font-size:20px;margin-bottom:4px">🌍</div>
-            <div style="font-size:12px;font-weight:600">وایز</div>
-            <div style="font-size:10px;color:var(--gray)">Wise</div>
+            <div style="font-size:12px;font-weight:600" id="payName-wise">وایز</div>
+            <div style="font-size:10px;color:var(--gray)" id="paySub-wise">Wise</div>
           </div>
         </div>
       </div>
@@ -637,7 +637,7 @@ body.en .cart-sidebar.open,body.hu .cart-sidebar.open{transform:translateX(0)}
   <label id="referralLabel">🎁 کد تخفیف یا کد دعوت (اختیاری)</label>
   <div style="display:flex;gap:8px">
     <input type="text" id="oReferral" placeholder="کد را وارد کنید..." style="flex:1;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;direction:ltr;text-transform:uppercase">
-    <button onclick="applyReferral()" style="background:var(--green);color:white;border:none;border-radius:8px;padding:10px 14px;cursor:pointer;font-size:13px">اعمال</button>
+    <button onclick="applyReferral()" style="background:var(--green);color:white;border:none;border-radius:8px;padding:10px 14px;cursor:pointer;font-size:13px" id="refApplyBtn">اعمال</button>
   </div>
   <div id="referralResult" style="font-size:12px;margin-top:5px"></div>
 </div>
@@ -795,6 +795,7 @@ function categorize(name, dbCat){
 
 // ===== PRODUCT NAME TRANSLATION =====
 const nameTranslations = {
+  "سوسیس کوکتل پنیری":"Cheese Cocktail Sausage|Sajtos koktélvirsli",
   "ترشی بندری یک و یک":"Yek o Yek Bandari Mixed Pickle (Spicy)|Yek o Yek Bandari csípős vegyes savanyúság",
   "ترشی لیته یک و یک":"Yek o Yek Liteh Pickle (Eggplant & Herbs)|Yek o Yek Liteh savanyúság (padlizsán és fűszernövények)",
   "ترشی نازخاتون بادمجان بدر":"Badr Naz Khatoon Eggplant Pickle|Badr Naz Khatoon padlizsános savanyúság",
@@ -1304,6 +1305,12 @@ function setLang(lang){
   const t=T[lang];
   safeSet('hSub',t.hSub);
   safeSet('cartLabel',t.cartLabel);
+  safeSet('payLabel','💳 '+L3('روش پرداخت','Payment method','Fizetési mód')+' *');
+  safeSet('payName-cash',L3('نقدی','Cash','Készpénz')); safeSet('payName-revolut',L3('رولوت','Revolut','Revolut')); safeSet('payName-wise',L3('وایز','Wise','Wise'));
+  ['Cash','Revolut','Wise'].forEach(n=>safeSet('paySub-'+n.toLowerCase(),lang==='fa'?n:''));
+  safePH('oReferral',L3('کد را وارد کنید...','Enter code...','Írja be a kódot...'));
+  safeSet('refApplyBtn',L3('اعمال','Apply','Beváltás'));
+  safeSet('loadingText',L3('در حال بارگذاری...','Loading...','Betöltés...'));
   safePH('searchInput',t.searchPh);
   safeSet('cartTitle',t.cartTitle);
   safeSet('cartEmpty',t.cartEmpty);
@@ -5520,8 +5527,10 @@ db.rpc=async function(fn,args){
   const T3=(o,k)=>currentLang==='en'?(o[k+'_en']||o[k]):currentLang==='hu'?(o[k+'_hu']||o[k+'_en']||o[k]):o[k];
   const ft=n=>Math.round(n).toLocaleString()+' Ft';
   function optText(o){
-    if(T3(o,'label')) return T3(o,'label');
-    return o.items.map(i=>(i.qty>1?i.qty+'× ':'')+i.name).join(' + ');
+    const tr=n=>{ if(currentLang==='fa'||!/[\u0600-\u06FF]/.test(n||'')) return n;
+      const p=products.find(x=>x.name===n||(catalogOverrides[x.id]||{}).name===n)||{id:'',name:n}; return getProductName(p); };
+    if(T3(o,'label')) return tr(T3(o,'label'));
+    return o.items.map(i=>(i.qty>1?i.qty+'× ':'')+tr(i.name)).join(' + ');
   }
   function optDeal(o){
     const free=o.items.every(i=>Number(i.pct)>=100);
