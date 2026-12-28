@@ -6095,6 +6095,72 @@ db.rpc=async function(fn,args){
 })();
 </script>
 
+<!-- ===== v24: delivery to the suburbs (zone fee + minimum order + suburb day) ===== -->
+<style>
+.sb-box{margin-top:8px;padding:10px 12px;border-radius:10px;background:#fff8e6;border:1.5px solid #f0c36d;font-size:12.5px;line-height:1.75;color:#5a3d00}
+.sb-box b{color:#3d2a00}
+.sb-box .sb-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sb-box .sb-btns button,.sb-box .sb-btns a{flex:1;min-width:120px;border:1.5px solid var(--green);background:#fff;color:var(--green);border-radius:9px;padding:8px;font-size:12.5px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none;font-family:inherit}
+.sb-box .sb-btns .pri{background:var(--green);color:#fff}
+.sb-ok{margin-top:6px;font-size:12px;color:var(--green);font-weight:700}
+</style>
+<script>
+(function(){
+  if(typeof dqShow!=='function') return;
+  ERR_TXT.DELIV_BP_ONLY=['در حال حاضر فقط داخل بوداپست ارسال داریم. می‌توانید «خودم از فروشگاه می‌گیرم» را انتخاب کنید.','At the moment we deliver only within Budapest. You can choose pickup at the shop.','Jelenleg csak Budapesten belül szállítunk. Választhat üzleti átvételt.'];
+  ERR_TXT.SUBURB_MIN=['برای ارسال به این شهر، مبلغ خرید به حداقل لازم نرسیده است.','Your order is below the minimum for delivery to this town.','A rendelés nem éri el a településre szállítás minimumát.'];
+  ERR_TXT.SUBURB_DAY_ONLY=['برای این مبلغ خرید، ارسال به شهر شما فقط در «روز ارسال حومه» ممکن است. لطفاً همان روز را انتخاب کنید.','For this order amount, delivery to your town is only possible on our suburb delivery day. Please choose that day.','Ennél az összegnél csak az agglomerációs szállítási napon tudunk kiszállítani. Kérjük, azt a napot válassza.'];
+  const WD=[null,['دوشنبه','Monday','hétfő'],['سه‌شنبه','Tuesday','kedd'],['چهارشنبه','Wednesday','szerda'],['پنجشنبه','Thursday','csütörtök'],['جمعه','Friday','péntek'],['شنبه','Saturday','szombat'],['یکشنبه','Sunday','vasárnap']];
+  const wd=n=>{ const w=WD[Number(n)]; return w?L3(w[0],w[1],w[2]):''; };
+  const F=n=>Number(n||0).toLocaleString('en-US');
+  const isoDow=d=>((d.getDay()+6)%7)+1;
+  let lastDayOnly=false;
+  function dayOnly(){ return !!(DQ&&DQ.ok&&DQ.suburb&&DQ.day_only&&selectedDelivery==='delivery'); }
+
+  const _show=dqShow;
+  dqShow=function(){
+    const r=_show.apply(this,arguments);
+    const info=document.getElementById('delivCostInfo'), v=document.getElementById('delivCostVal');
+    if(info&&DQ&&DQ.suburb){
+      const place=DQ.place?escH(DQ.place):L3('شهر شما','your town','az Ön települése');
+      if(!DQ.ok&&DQ.reason==='SUBURB_MIN'){
+        if(v) v.innerHTML='<span class="dq-ltr">'+F(DQ.fee)+' Ft</span>';
+        const day=DQ.day_min!=null;
+        info.innerHTML=`<div class="sb-box">🏘️ ${L3('ارسال به','Delivery to','Szállítás ide:')} <b>${place}</b>: <b dir="ltr">${F(DQ.fee)} Ft</b><br>
+          ${L3('حداقل خرید برای ارسال','Minimum order for delivery','Minimális rendelés')}: <b dir="ltr">${F(DQ.min)} Ft</b> — ${L3('فقط','only','még')} <b dir="ltr">${F(DQ.need_normal)} Ft</b> ${L3('دیگر خرید کنید.','more to go.','hiányzik.')}
+          ${day?`<br>📅 ${L3('یا در «روز ارسال حومه»','Or on our suburb delivery day','Vagy az agglomerációs napon')} (<b>${wd(DQ.day_dow)}</b>) ${L3('با حداقل خرید','with a minimum of','minimum')} <b dir="ltr">${F(DQ.day_min)} Ft</b>${Number(DQ.need)>0?' — '+L3('فقط','only','még')+' <b dir="ltr">'+F(DQ.need)+' Ft</b> '+L3('دیگر.','more.','hiányzik.'):''}`:''}
+          <div class="sb-btns"><button type="button" class="pri" onclick="closeOrderModal()">🛒 ${L3('ادامهٔ خرید','Keep shopping','Tovább vásárolok')}</button>
+          <button type="button" onclick="selectDelivery('pickup')">🏪 ${L3('خودم از فروشگاه می‌گیرم','I pick it up','Átveszem az üzletben')}</button>
+          <a href="tel:+36705945722">📮 ${L3('ارسال با پست — تماس','Send by post — call us','Postai küldés — hívjon')}</a></div></div>`;
+      } else if(!DQ.ok&&DQ.reason==='DELIV_BP_ONLY'){
+        info.innerHTML=`<div class="sb-box">🏙️ ${L3(...ERR_TXT.DELIV_BP_ONLY)}<div class="sb-btns"><button type="button" onclick="selectDelivery('pickup')">🏪 ${L3('خودم از فروشگاه می‌گیرم','I pick it up','Átveszem az üzletben')}</button><a href="tel:+36705945722">📮 ${L3('ارسال با پست — تماس','Send by post — call us','Postai küldés — hívjon')}</a></div></div>`;
+      } else if(DQ.ok){
+        info.innerHTML=`<div class="sb-ok">🏘️ ${L3('ارسال به','Delivery to','Szállítás ide:')} ${place}${DQ.day_only?'<br>📅 '+L3('با این مبلغ خرید، ارسال فقط در «روز ارسال حومه» است:','With this amount, delivery is on our suburb day only:','Ennél az összegnél csak az agglomerációs napon:')+' <b>'+wd(DQ.day_dow)+'</b> — '+L3('برای هر روز دیگر، حداقل خرید','for any other day the minimum is','más napra a minimum')+' <b dir="ltr">'+F(DQ.min)+' Ft</b>':''}</div>`;
+      }
+    }
+    const d=dayOnly();
+    if(d!==lastDayOnly){ lastDayOnly=d; try{ if(selectedDelivery==='delivery'){ selectedDate=null; selectedSlot=null; initDays(); } }catch(e){} }
+    return r;
+  };
+  // on the suburb day only that weekday can be picked
+  const _gad=getAvailableDates;
+  getAvailableDates=function(){
+    const l=_gad.apply(this,arguments);
+    if(!dayOnly()) return l;
+    return l.filter(x=>isoDow(x.date)===Number(DQ.day_dow));
+  };
+  // no order while the suburb minimum is not reached
+  const _sub=submitOrder;
+  submitOrder=async function(){
+    if(selectedDelivery==='delivery'&&DQ&&DQ.suburb&&!DQ.ok&&(DQ.reason==='SUBURB_MIN'||DQ.reason==='DELIV_BP_ONLY')){
+      alert(L3(...ERR_TXT[DQ.reason])); document.getElementById('delivCostInfo')?.scrollIntoView({behavior:'smooth',block:'center'}); return;
+    }
+    if(dayOnly()&&selectedDate){ const x=new Date(selectedDate+'T00:00:00'); if(isoDow(x)!==Number(DQ.day_dow)){ alert(L3(...ERR_TXT.SUBURB_DAY_ONLY)); return; } }
+    return _sub.apply(this,arguments);
+  };
+})();
+</script>
+
 <!-- AZRIM credit (catalog) -->
 <style id="azrimCreditCss">
 .azc{display:flex;align-items:center;justify-content:center;gap:7px;font:500 11.5px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#9A8F80;text-decoration:none;opacity:.8;direction:ltr;padding:12px 8px;letter-spacing:.01em;transition:opacity .2s}
