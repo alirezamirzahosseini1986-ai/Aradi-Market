@@ -5061,6 +5061,58 @@ window.showPage=function(name,el){ const r=_showPageV20(name,el); if(name==='crm
 })();
 </script>
 
+<!-- ===== v24: suburb delivery settings (🚚 دلیوری tab) ===== -->
+<script>
+(function(){
+  if(typeof v14LoadDeliv!=='function') return;
+  const DAYS=[[1,'دوشنبه'],[2,'سه‌شنبه'],[3,'چهارشنبه'],[4,'پنجشنبه'],[5,'جمعه'],[6,'شنبه'],[7,'یکشنبه']];
+  const N=[['max_out_km','حداکثر فاصله از مرز بوداپست (کیلومتر)'],['z1_km','منطقهٔ ۱: تا چند کیلومتر بیرون از مرز'],
+    ['z1_fee','هزینهٔ ارسال منطقهٔ ۱ (Ft)'],['z2_fee','هزینهٔ ارسال منطقهٔ ۲ (Ft)'],
+    ['per_km','برآورد پول پیک برای هر کیلومتر از فروشگاه (Ft)'],['shop_pct','سهم فروشگاه از مبلغ خرید (٪)'],['min_floor','کمترین حداقل خرید (Ft)']];
+  const F=n=>Number(n||0).toLocaleString();
+  function example(s){
+    // Szentendre: ~21 km from the shop, ~7 km outside Budapest
+    const km=21.3, out=7.4, fee=out<=s.z1_km?s.z1_fee:s.z2_fee, cost=Math.round(s.per_km*km/100)*100;
+    const min=Math.max(s.min_floor, Math.ceil(Math.max(cost-fee,0)/(s.shop_pct/100)/1000)*1000);
+    return out>s.max_out_km?'مثال سنتندره: خارج از محدوده (بیشتر از '+s.max_out_km+' کیلومتر)':
+      `مثال سنتندره (حدود ${km} کیلومتر از فروشگاه، ${out} کیلومتر بیرون از مرز): پیک حدود ${F(cost)} Ft — مشتری ${F(fee)} Ft ارسال می‌دهد — حداقل خرید ${F(min)} Ft`;
+  }
+  const _load=v14LoadDeliv;
+  v14LoadDeliv=async function(){
+    const r=await _load.apply(this,arguments);
+    const box=document.getElementById('v14DelivBox'); if(!box||!v14Cfg) return r;
+    if(!v14Cfg.suburb){ box.insertAdjacentHTML('beforeend','<div class="no-data" style="margin-top:14px">🏘️ برای تنظیم ارسال به حومه، اول فایل aradi_suburb_1.sql را در Supabase اجرا کنید.</div>'); return r; }
+    const s=v14Cfg.suburb;
+    box.insertAdjacentHTML('beforeend',`<div id="v24Sub" style="margin-top:18px;border-top:2px solid #eee;padding-top:14px">
+      <div style="font-weight:800;font-size:16px;margin-bottom:8px">🏘️ ارسال به حومهٔ بوداپست (شهرهای اطراف)</div>
+      <label style="display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;padding:10px;background:${s.on?'#e8f5ee':'#fdecea'};border-radius:10px;cursor:pointer">
+        <input type="checkbox" id="v24On" ${s.on?'checked':''} style="width:22px;height:22px"> ${s.on?'ارسال به بیرون از بوداپست روشن است ✅':'فقط داخل بوداپست (بیرون از بوداپست بسته است)'}</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">${N.map(([k,l])=>`<label style="font-size:12px;color:#555">${l}<input type="number" id="v24_${k}" class="fi" style="width:100%;direction:ltr" value="${s[k]??''}"></label>`).join('')}</div>
+      <div style="font-size:12px;color:#777;margin-top:6px;line-height:1.7">حداقل خرید خودکار حساب می‌شود: (پول پیک − هزینهٔ ارسال مشتری) ÷ سهم فروشگاه. مشتری فقط «هزینهٔ ارسال» و «حداقل خرید» را می‌بیند.<br><b id="v24Ex">${example(s)}</b></div>
+      <label style="display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;padding:10px;margin-top:12px;background:${s.day_on?'#e8f5ee':'#f5f5f5'};border-radius:10px;cursor:pointer">
+        <input type="checkbox" id="v24DayOn" ${s.day_on?'checked':''} style="width:22px;height:22px"> 📅 روز ارسال حومه ${s.day_on?'روشن است ✅':'خاموش است'}</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+        <label style="font-size:12px;color:#555">کدام روز؟<select id="v24Dow" class="fi" style="width:100%">${DAYS.map(([v,t])=>`<option value="${v}" ${Number(s.day_dow)===v?'selected':''}>${t}</option>`).join('')}</select></label>
+        <label style="font-size:12px;color:#555">حداقل خرید در آن روز (Ft)<input type="number" id="v24DayMin" class="fi" style="width:100%;direction:ltr" value="${s.day_min??''}"></label></div>
+      <div style="font-size:12px;color:#777;margin-top:6px">در آن روز پیک چند سفارش حومه را در یک مسیر می‌برد، پس حداقل خرید کمتر است. مشتری‌ای که به حداقل عادی نرسیده، فقط همان روز را می‌تواند انتخاب کند.</div>
+      <button class="btn btn-green btn-full" style="margin-top:12px" onclick="v24SaveSub()">💾 ذخیرهٔ ارسال به حومه</button>
+      <div id="v24Msg" style="margin-top:8px;font-size:13px"></div></div>`);
+    const upd=()=>{ const t={}; N.forEach(([k])=>t[k]=Number(document.getElementById('v24_'+k).value||0)); t.shop_pct=t.shop_pct||10; const e=document.getElementById('v24Ex'); if(e) e.textContent=example(t); };
+    N.forEach(([k])=>document.getElementById('v24_'+k).addEventListener('input',upd));
+    return r;
+  };
+  window.v24SaveSub=async function(){
+    const q={on:document.getElementById('v24On').checked, day_on:document.getElementById('v24DayOn').checked,
+      day_dow:document.getElementById('v24Dow').value, day_min:document.getElementById('v24DayMin').value};
+    N.forEach(([k])=>{ const v=document.getElementById('v24_'+k).value; if(v!=='') q[k]=String(v); });
+    let r; try{ r=await db.rpc('set_delivery_settings',{p:{suburb:q}}); }catch(e){ r={error:e}; }
+    const m=document.getElementById('v24Msg');
+    if(r.error){ const t=String(r.error.message||r.error); m.innerHTML='<span style="color:var(--red)">❌ '+escP(/BAD_SUBURB_KM/.test(t)?'«منطقهٔ ۱» نباید از «حداکثر فاصله» بیشتر باشد':/BAD_PCT/.test(t)?'سهم فروشگاه باید بین ۱ و ۱۰۰ باشد':t)+'</span>'; return; }
+    showToast('✅ ارسال به حومه ذخیره شد','ok'); await v14LoadDeliv();
+  };
+})();
+</script>
+
 <!-- AZRIM credit (POS) -->
 <style id="azrimCreditCss">
 .azc{display:flex;align-items:center;justify-content:center;gap:7px;font:500 11.5px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#9A8F80;text-decoration:none;opacity:.8;direction:ltr;padding:12px 8px;letter-spacing:.01em;transition:opacity .2s}
