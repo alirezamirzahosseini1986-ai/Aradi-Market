@@ -5113,6 +5113,62 @@ window.showPage=function(name,el){ const r=_showPageV20(name,el); if(name==='crm
 })();
 </script>
 
+<!-- v25 product weight (POS) -->
+<script>
+(function(){
+  const UNITS=[['g','گرم'],['kg','کیلو'],['ml','میلی‌لیتر'],['l','لیتر'],['pcs','عدد']];
+  function parseW(s){ const m=String(s||'').trim().match(/^([\d.,]+)\s*(g|kg|ml|l|pcs)$/i); return m?{n:m[1],u:m[2].toLowerCase()}:{n:'',u:'g'}; }
+  function addBtn(){
+    if(document.getElementById('v25WtBtn')) return;
+    const f=document.getElementById('invFilter'); if(!f) return;
+    const b=document.createElement('button'); b.id='v25WtBtn'; b.className='btn btn-blue'; b.type='button';
+    b.textContent='⚖️ وزن محصولات'; b.onclick=()=>window.v25WtOpen(); f.parentNode.appendChild(b);
+  }
+  window.v25WtOpen=function(){
+    let m=document.getElementById('v25WtModal');
+    if(!m){ m=document.createElement('div'); m.className='modal-ov open'; m.id='v25WtModal'; document.body.appendChild(m); }
+    m.classList.add('open');
+    m.innerHTML=`<div class="modal" style="max-width:620px;width:95%;max-height:90vh;overflow:auto">
+      <h3 style="font-size:16px">⚖️ وزن / حجم محصولات</h3>
+      <div style="font-size:12px;color:#666;margin:6px 0">عدد را بنویسید و واحد را انتخاب کنید. خودکار ذخیره می‌شود و زیر اسم محصول در کاتالوگ آنلاین نشان داده می‌شود. اگر وزن را نمی‌دانید، خالی بگذارید؛ در کاتالوگ چیزی نشان داده نمی‌شود.</div>
+      <div id="v25WtCount" style="font-size:13px;margin:6px 0;color:#0f5c36;font-weight:600"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="v25WtQ" class="fi" style="flex:1;min-width:180px" placeholder="🔍 جستجوی محصول..." oninput="v25WtList()">
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="v25WtOnly" checked onchange="v25WtList()" style="width:18px;height:18px"> فقط بدون وزن</label>
+      </div>
+      <div id="v25WtBox" style="margin-top:8px"></div>
+      <button class="btn" style="margin-top:12px;background:#eee;width:100%" onclick="document.getElementById('v25WtModal').remove()">بستن</button></div>`;
+    v25WtList();
+  };
+  window.v25WtList=function(){
+    const box=document.getElementById('v25WtBox'); if(!box) return;
+    const q=(document.getElementById('v25WtQ').value||'').trim().toLowerCase();
+    const only=document.getElementById('v25WtOnly').checked;
+    const all=(window.products||products||[]);
+    const has=all.filter(p=>p.weight).length;
+    document.getElementById('v25WtCount').textContent=has+' از '+all.length+' محصول وزن دارند';
+    const list=all.filter(p=>(!only||!p.weight)&&(!q||String(p.name).toLowerCase().includes(q)||String(p.barcode||'').includes(q))).slice(0,40);
+    box.innerHTML=list.map(p=>{ const w=parseW(p.weight); return `<div style="display:flex;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid #f3f3f3">
+      <div style="flex:1;font-size:13px">${escP(p.name)}</div>
+      <input class="fi" id="v25n${p.id}" inputmode="decimal" style="width:80px;direction:ltr;text-align:center" value="${escP(w.n)}" placeholder="مثلاً 500" onchange="v25WtSave(${p.id})">
+      <select class="fi" id="v25u${p.id}" style="width:105px" onchange="v25WtSave(${p.id})">${UNITS.map(u=>`<option value="${u[0]}" ${w.u===u[0]?'selected':''}>${u[1]}</option>`).join('')}</select>
+    </div>`; }).join('')||'<div class="no-data">'+(only?'همهٔ محصولات وزن دارند 👍':'محصولی پیدا نشد')+'</div>';
+  };
+  window.v25WtSave=async function(id){
+    const p=(window.products||products).find(x=>x.id===id); if(!p) return;
+    let n=(document.getElementById('v25n'+id).value||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(',','.');
+    const u=document.getElementById('v25u'+id).value;
+    if(n && !/^\d+(\.\d+)?$/.test(n)){ showToast('❌ فقط عدد بنویسید، مثلاً 500','err'); return; }
+    const v=n? n+' '+u : null;
+    const r=await db.from('products').update({weight:v}).eq('id',id);
+    if(r.error){ showToast('❌ ذخیره نشد'+(/weight/.test(r.error.message)?' — اول فایل aradi_weight_1.sql را در Supabase اجرا کنید':''),'err'); return; }
+    p.weight=v; showToast(v?'✅ وزن «'+p.name+'» ذخیره شد':'✅ وزن پاک شد','ok');
+    const c=document.getElementById('v25WtCount'); if(c){ const all=(window.products||products); c.textContent=all.filter(x=>x.weight).length+' از '+all.length+' محصول وزن دارند'; }
+  };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',addBtn); else addBtn();
+  setTimeout(addBtn,1500);
+})();
+</script>
 <!-- AZRIM credit (POS) -->
 <style id="azrimCreditCss">
 .azc{display:flex;align-items:center;justify-content:center;gap:7px;font:500 11.5px/1.3 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#9A8F80;text-decoration:none;opacity:.8;direction:ltr;padding:12px 8px;letter-spacing:.01em;transition:opacity .2s}
