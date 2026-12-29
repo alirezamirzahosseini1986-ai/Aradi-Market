@@ -1,6 +1,17 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
+<script>/* v26 low-egress images: product photos via the free wsrv.nl image cache (smaller WebP, cached 1 year); falls back to the original if it fails */
+(function(){
+  var SB='.supabase.co/storage/v1/object/public/';
+  window.aImg=function(u,w){ u=String(u||''); if(!u||u.indexOf(SB)<0||u.indexOf('wsrv.nl')>=0) return u;
+    return 'https://wsrv.nl/?url='+encodeURIComponent(u)+'&w='+(w||480)+'&output=webp&q=78&we'; };
+  window.addEventListener('error',function(e){ var t=e.target;
+    if(!t||t.tagName!=='IMG'||!/^https:\/\/wsrv\.nl\/\?url=/.test(t.src)) return;
+    var m=t.src.match(/[?&]url=([^&]+)/); if(!m) return;
+    e.stopImmediatePropagation(); t.src=decodeURIComponent(m[1]); },true);
+})();
+</script>
 <meta name="robots" content="noindex, nofollow">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1481,7 +1492,7 @@ function filterInv(){
         <div style="font-weight:600;font-size:13px">${p.name}</div>
         <button class="btn btn-sm" style="margin-top:4px;background:#f0f0f0;color:#555;padding:3px 8px" onclick="openEditName(${p.id},'${p.name.replace(/'/g,"\'")}')">✏️ ویرایش نام</button>
         <label class="btn btn-sm" style="margin-top:4px;background:#e8f5ee;color:var(--green);padding:3px 8px;cursor:pointer;display:inline-block">📷 عکس<input type="file" accept="image/*" style="display:none" onchange="uploadProductImage(${p.id},this)"></label>
-        ${p.image_url?`<img src="${p.image_url}" loading="lazy" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border);margin-top:4px;display:block">`:''}
+        ${p.image_url?`<img src="${aImg(p.image_url,96)}" loading="lazy" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border);margin-top:4px;display:block">`:''}
       </td>
       <td><div style="display:flex;align-items:center;gap:4px"><input type="number" value="${p.price!==null?p.price:''}" placeholder="قیمت" style="width:80px;padding:3px 6px;border:1px solid var(--border);border-radius:4px;font-size:12px;direction:ltr" onchange="setPrice(${p.id},this.value)"><span style="font-size:11px;color:#aaa">Ft</span></div></td>
       <td>${stockCell}</td>
@@ -4509,7 +4520,7 @@ voiceAsk=function(){
   const imgH=Math.max(90,Math.min(n<=2?300:230,Math.floor((free-(rows-1)*12)/rows-textH)));
   const opts=c.list.map((p,i)=>{ const im=vImg(p);
     return `<div class="vc-card" onclick="voiceChoose(${i})">
-      <div class="vc-img" style="height:${imgH}px">${im?`<img src="${escP(im)}" alt="">`:'<span class="ph">🛍️</span>'}</div>
+      <div class="vc-img" style="height:${imgH}px">${im?`<img src="${escP(aImg(im,480))}" alt="">`:'<span class="ph">🛍️</span>'}</div>
       <span class="vc-num" style="font-size:${fs+8}px">${i+1}</span>
       <div class="vc-name" style="font-size:${fs}px">${escP(p.name)}</div>
       ${p.price!=null?`<div class="vc-price" style="font-size:${Math.round(fs*.8)}px">${Number(p.price).toLocaleString()} Ft</div>`:''}
@@ -4927,7 +4938,7 @@ window.showPage=function(name,el){ const r=_showPageV20(name,el); if(name==='crm
   const st=()=>{ try{ return localStorage; }catch(e){ return null; } };
   const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   const pday=s=>{ if(!s) return null; const m=String(s).trim().match(/^(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/); if(!m) return null; return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'); };
-  const img=p=>p&&p.image_url?`<img src="${escP(p.image_url)}" alt="" onerror="this.outerHTML='<div class=ph>📦</div>'">`:'<div class="ph">📦</div>';
+  const img=p=>p&&p.image_url?`<img src="${escP(aImg(p.image_url,360))}" alt="" onerror="this.outerHTML='<div class=ph>📦</div>'">`:'<div class="ph">📦</div>';
 
   // ---- one overlay that holds the online-order alert and the expiry alert side by side ----
   const row=document.getElementById('v21AlertRow'), ov=document.getElementById('v21Alerts');
@@ -4992,7 +5003,7 @@ window.showPage=function(name,el){ const r=_showPageV20(name,el); if(name==='crm
   let _pend=null;
   window.v21StockAsk=function(p,batchId,lenient,name,stock){
     _pend={p,batchId,lenient};
-    document.getElementById('v21StockBox').innerHTML=`${p.image_url?`<img src="${escP(p.image_url)}" alt="" onerror="this.style.display='none'">`:'<div style="font-size:70px">📦</div>'}
+    document.getElementById('v21StockBox').innerHTML=`${p.image_url?`<img src="${escP(aImg(p.image_url,360))}" alt="" onerror="this.style.display='none'">`:'<div style="font-size:70px">📦</div>'}
       <div class="nm">${escP(name)}</div>
       <div class="q">⚠️ موجودی این محصول در سیستم ${Number(stock)>0?'فقط '+escP(String(stock))+' عدد است':'صفر است'}.<br>آیا همین محصول را درست زده‌اید و به فروش اضافه شود؟</div>
       <button class="btn btn-green btn-full" onclick="v21StockYes()">✅ بله، درست است — اضافه کن</button>
@@ -5044,7 +5055,7 @@ window.showPage=function(name,el){ const r=_showPageV20(name,el); if(name==='crm
   function next(){
     if(busy||!Q.length) return;
     busy=true; const x=Q[0];
-    document.getElementById('v21StockBox').innerHTML=`${x.p.image_url?`<img src="${escP(x.p.image_url)}" alt="" onerror="this.style.display='none'">`:'<div style="font-size:70px">📦</div>'}
+    document.getElementById('v21StockBox').innerHTML=`${x.p.image_url?`<img src="${escP(aImg(x.p.image_url,360))}" alt="" onerror="this.style.display='none'">`:'<div style="font-size:70px">📦</div>'}
       <div class="nm">${escP(x.name)} × ${x.qty}</div>
       <div class="q">⚠️ موجودی این محصول در سیستم ${Number(x.stock)>0?'فقط '+escP(String(x.stock))+' عدد است':'صفر است'}.<br>آیا همین محصول درست است و در فروش بماند؟</div>
       <button class="btn btn-green btn-full" onclick="v23StockKeep()">✅ بله، درست است</button>
