@@ -1,6 +1,7 @@
 // Corrects wrong product names. Left: the exact name stored in the catalog, right: the right one.
 // If a name is edited in the catalog admin, the entry no longer matches and the edited name is shown.
 window.NAME_FIX={
+  'Wine Vinegar': 'Grape Vinegar', 'Szőlő ecet': 'Szőlőecet',
 "Rice Noodles":"Reshteh Polo Noodles (for Persian rice dishes)",
 "Rizs tészta":"Reshteh Polo tészta (perzsa rizsételekhez)",
 "Szilva cukorka pohár":"Poharas szilvaédesség (Alucheh)",

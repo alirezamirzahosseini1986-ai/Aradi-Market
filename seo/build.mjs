@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { ABOUT } from './about.mjs';
+import HAL, { HNAMES, HGROUPS } from './halal.mjs';
 import RAM, { YEAR, TIMES, NAMES, GROUPS } from './ramadan.mjs';
 
 const ROOT = process.env.SITE_ROOT || process.cwd();
@@ -103,7 +104,7 @@ const LN = { en: 'English', hu: 'Magyar', fa: 'فارسی', de: 'Deutsch', ar: '
 const ft = (n, l) => l === 'fa' ? n.toLocaleString('fa-IR') + ' فورینت' : l === 'hu' ? n.toLocaleString('hu-HU', { useGrouping: 'always' }).replace(/\s/g, ' ') + ' Ft' : n.toLocaleString('en-US') + ' Ft';
 const ci = l => LANGS.indexOf(l);
 const wa = t => 'https://wa.me/36705945722?text=' + encodeURIComponent(t);
-const U = { p: (l, i) => `/${l}/p/${i.slug}/`, c: (l, c) => `/${l}/c/${c.replace('_', '-')}/`, all: l => `/${l}/products/`, s: l => `/${l}/shipping/`, r: l => `/${RAM[l] ? l : 'en'}/ramadan/` };
+const U = { p: (l, i) => `/${l}/p/${i.slug}/`, c: (l, c) => `/${l}/c/${c.replace('_', '-')}/`, all: l => `/${l}/products/`, s: l => `/${l}/shipping/`, r: l => `/${RAM[l] ? l : 'en'}/ramadan/`, h: l => `/${HAL[l] ? l : 'en'}/halal/` };
 const TODAY = process.env.TODAY || new Date().toISOString().slice(0, 10);
 const SEASON = TODAY >= YEAR.from && TODAY <= YEAR.until; // Ramadan links and dates are shown only then
 const STORE = { '@type': 'GroceryStore', '@id': SITE + '/#store', name: 'Arádi Market', url: SITE + '/' };
@@ -166,6 +167,7 @@ ${body}
 <p>${Object.entries(alts || {}).filter(([k]) => k !== l).map(([k, v]) => `<a href="${v}" hreflang="${k}" lang="${k}">${LN[k]}</a>`).join(' · ')}</p>
 <p><bdi>Balázs Béla utca 39, 1095 Budapest</bdi> · <a href="tel:+36705945722" dir="ltr" style="white-space:nowrap">+36 70 594 5722</a></p>
 <p>${LABEL[l].foot}</p>
+<p><a href="${U.h(l)}">${HAL[l].h}</a></p>
 ${SEASON ? `<p>🌙 <a href="${U.r(l)}">${RAM[l].h}</a></p>\n` : ''}${AZRIM}
 </div></footer>
 </body>
@@ -206,18 +208,22 @@ for (const [l, s] of Object.entries(SHIP)) {
 // ---------- Ramadan page ----------
 const rAlts = Object.fromEntries(Object.keys(RAM).map(l => [l, U.r(l)]));
 const byId = new Map(items.map(i => [String(i.id), i]));
-for (const [l, s] of Object.entries(RAM)) {
+const local = l => { // names, prices and cards in a language that may have no product pages of its own (ar, tr, de)
   const pl = LANGS.includes(l) ? l : 'en', k = ['ar', 'tr', 'de'].indexOf(l);
-  const nm = i => k < 0 ? i.name[l] : (NAMES[i.id] || [])[k];
+  const nm = i => k < 0 ? i.name[l] : (NAMES[i.id] || HNAMES[i.id] || [])[k];
   const money = n => pl === l ? ft(n, l) : n.toLocaleString(l === 'ar' ? 'en-US' : 'de-DE') + ' Ft';
   const outT = { ar: 'غير متوفر حالياً', tr: 'şu an yok', de: 'zurzeit nicht verfügbar' }[l] || T[pl].outS;
-  const groups = GROUPS.map(g => g.map(id => byId.get(String(id))).filter(i => i && nm(i)).sort((a, b) => a.out - b.out));
   const cards = g => `<ul class="gr">${g.map(i => `<li><a href="${U.p(pl, i)}"${pl === l ? '' : ' hreflang="en"'}>${i.img ? `<img class="ph" src="${esc(i.img)}" alt="${esc(nm(i))}" loading="lazy" width="300" height="300">` : `<img class="ph np" src="/img/cats/${i.cats[0]}.webp" alt="" loading="lazy" width="300" height="300">`}<span>${esc(nm(i))}</span><b>${money(i.price)}${i.out ? ` <small>${outT}</small>` : ''}</b></a></li>`).join('')}</ul>`;
+  return { pl, nm, cards, home: l === 'ar' || l === 'tr' ? `/${l}/` : T[pl].home };
+};
+for (const [l, s] of Object.entries(RAM)) {
+  const { pl, nm, cards, home } = local(l);
+  const groups = GROUPS.map(g => g.map(id => byId.get(String(id))).filter(i => i && nm(i)).sort((a, b) => a.out - b.out));
   const loc = l === 'fa' ? 'fa-IR-u-ca-gregory' : l === 'ar' ? 'ar-EG-u-nu-latn' : l === 'en' ? 'en-GB' : l;
   const day = (d, o) => new Date(d + 'T12:00:00Z').toLocaleDateString(loc, { timeZone: 'UTC', ...o });
   const hm = x => l === 'fa' ? x.replace(/\d/g, c => '۰۱۲۳۴۵۶۷۸۹'[c]) : x;
   const table = `<h2 id="times">${s.tt}</h2><div class="tw"><table class="tm"><thead><tr>${s.th.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${TIMES.map((r, n) => `<tr${new Date(r[0]).getUTCDay() === 5 ? ' class="fr"' : ''}><td>${(n + 1).toLocaleString(l === 'fa' ? 'fa-IR' : 'en-US')}</td><td>${day(r[0], { weekday: 'short', day: 'numeric', month: 'short' })}</td>${r.slice(1).map(x => `<td>${hm(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p style="color:var(--mut);margin-top:12px;max-width:720px">${s.tn}</p>`;
-  const lead = groups[0].find(i => i.img && !i.out) || groups[0][0], home = l === 'ar' || l === 'tr' ? `/${l}/` : T[pl].home;
+  const lead = groups[0].find(i => i.img && !i.out) || groups[0][0];
   const plain = x => x.replace(/<[^>]+>/g, '');
   const qs = SEASON ? [[s.dt, s.dp], ...s.q] : s.q, flat = groups.flat().filter(i => !i.out);
   write(`${l}/ramadan/index.html`, page({ l, title: SEASON ? s.t : s.t0, desc: SEASON ? s.d : s.d0, url: U.r(l), alts: rAlts, img: lead && lead.img,
@@ -230,6 +236,21 @@ ${groups.map((g, n) => g.length ? `<h2>${s.g[n]}</h2>${cards(g)}` : '').join('\n
 ${SEASON ? table : ''}
 <div class="tx"><h2>${s.b}</h2><ul>${s.bl.map(x => `<li>${x}</li>`).join('')}</ul><h2>${s.r}</h2><p>${s.rp}</p><ul>${s.ri.map(x => `<li>${x}</li>`).join('')}</ul><ol>${s.rs.map(x => `<li>${x}</li>`).join('')}</ol><h2>${s.e}</h2><p>${s.ep}</p><h2>${s.f}</h2>${s.q.map(([q, a]) => `<h3 style="font-size:17px;margin:14px 0 4px">${q}</h3><p>${a}</p>`).join('')}</div>` }));
   urls.push([U.r(l), rAlts]);
+}
+// ---------- halal page ----------
+const hAlts = Object.fromEntries(Object.keys(HAL).map(l => [l, U.h(l)]));
+for (const [l, s] of Object.entries(HAL)) {
+  const { pl, nm, cards, home } = local(l), r = RAM[l];
+  const groups = HGROUPS.map(g => g.map(id => byId.get(String(id))).filter(i => i && nm(i)).sort((a, b) => a.out - b.out));
+  const buy = l === 'de' ? [r.bl[1], r.bl[2], `<a href="${U.s('de')}">Versand nach Österreich und Deutschland</a>`] : r.bl.slice(0, 2);
+  write(`${l}/halal/index.html`, page({ l, title: s.t, desc: s.d, url: U.h(l), alts: hAlts,
+    ld: [{ '@context': 'https://schema.org', '@type': 'WebPage', name: s.h, description: s.d, url: SITE + U.h(l), inLanguage: l, about: STORE },
+      { '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: l, mainEntity: s.q.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+      crumbs([[l === pl ? T[pl].homeN : 'Arádi Market', home], [s.h, U.h(l)]])],
+    body: `<div class="tx"><h1 style="margin:28px 0 12px">${s.h}</h1><p>${s.p}</p><div class="ct"><a class="bt m" href="${U.all(pl)}">${s.all}</a><a class="bt" href="${esc(wa(s.m))}" rel="noopener">${r.w}</a></div></div>
+${groups.map((g, n) => g.length ? `<h2>${s.g[n]}</h2>${cards(g)}` : '').join('\n')}
+<div class="tx"><h2>${s.b}</h2><ul>${buy.map(x => `<li>${x}</li>`).join('')}</ul>${SEASON ? `<p>🌙 <a href="${U.r(l)}">${r.h}</a></p>` : ''}<h2>${r.f}</h2>${s.q.map(([q, a]) => `<h3 style="font-size:17px;margin:14px 0 4px">${q}</h3><p>${a}</p>`).join('')}</div>` }));
+  urls.push([U.h(l), hAlts]);
 }
 const keep = new Set();
 for (const l of LANGS) {
