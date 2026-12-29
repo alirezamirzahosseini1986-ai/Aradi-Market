@@ -1,6 +1,17 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>/* v26 low-egress images: product photos via the free wsrv.nl image cache (smaller WebP, cached 1 year); falls back to the original if it fails */
+(function(){
+  var SB='.supabase.co/storage/v1/object/public/';
+  window.aImg=function(u,w){ u=String(u||''); if(!u||u.indexOf(SB)<0||u.indexOf('wsrv.nl')>=0) return u;
+    return 'https://wsrv.nl/?url='+encodeURIComponent(u)+'&w='+(w||480)+'&output=webp&q=78&we'; };
+  window.addEventListener('error',function(e){ var t=e.target;
+    if(!t||t.tagName!=='IMG'||!/^https:\/\/wsrv\.nl\/\?url=/.test(t.src)) return;
+    var m=t.src.match(/[?&]url=([^&]+)/); if(!m) return;
+    e.stopImmediatePropagation(); t.src=decodeURIComponent(m[1]); },true);
+})();
+</script>
 <script defer src="/ga.js"></script>
 <script src="/name-fixes.js"></script>
 <meta charset="UTF-8">
@@ -1120,7 +1131,7 @@ function buildAccordion(){
       const displayName=getProductName(p);
       const price=priceHtml(p);
       const discounted = p.price_override || p.price;
-      card.innerHTML=(p.image_url?`<div class="product-img"><img src="${p.image_url}" alt="${displayName}" loading="lazy"></div>`:`<div class="product-img" style="display:flex;align-items:center;justify-content:center;font-size:36px;background:#2D2318">${info.emoji}</div>`)
+      card.innerHTML=(p.image_url?`<div class="product-img"><img src="${aImg(p.image_url,480)}" alt="${displayName}" loading="lazy"></div>`:`<div class="product-img" style="display:flex;align-items:center;justify-content:center;font-size:36px;background:#2D2318">${info.emoji}</div>`)
         +`<div class="product-info"><div class="product-name">${displayName}</div><div class="product-price">${price}</div></div>`;
       card.addEventListener('click',function(){ openLiveProduct(p,info); });
       grid.appendChild(card);
@@ -1170,7 +1181,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeProdM
 function openLiveProduct(p,info){
   info = info || {};
   const img=document.getElementById('pmImg');
-  if(p.image_url){ img.src=p.image_url; img.alt=getProductName(p); img.style.display='block'; }
+  if(p.image_url){ img.src=aImg(p.image_url,900); img.alt=getProductName(p); img.style.display='block'; }
   else { img.removeAttribute('src'); img.style.display='none'; }
   const catName=currentLang==='fa'?info.fa:currentLang==='hu'?info.hu:info.en;
   document.getElementById('pmTag').textContent=((info.emoji||'')+' '+(catName||'')).trim();
@@ -1287,7 +1298,7 @@ function loadAdminData(){
           <input type="file" accept="image/*" style="display:none" onchange="uploadProductImageAdmin(${p.id},this)">
         </label>
       </div>
-      ${p.image_url?`<div style="margin-bottom:6px"><img src="${p.image_url}" style="width:60px;height:60px;object-fit:cover;border-radius:6px;border:1px solid rgba(201,147,58,0.3)"></div>`:''}`;
+      ${p.image_url?`<div style="margin-bottom:6px"><img src="${aImg(p.image_url,120)}" style="width:60px;height:60px;object-fit:cover;border-radius:6px;border:1px solid rgba(201,147,58,0.3)"></div>`:''}`;
     });
     pl.innerHTML+='</div>';
   });
