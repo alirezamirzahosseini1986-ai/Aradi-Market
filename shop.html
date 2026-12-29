@@ -223,6 +223,7 @@ body.en .cart-sidebar.open,body.hu .cart-sidebar.open{transform:translateX(0)}
   <div class="cats-scroll" id="catsScroll"></div>
 </div>
 
+<div id="ramLine"></div>
 <main>
   <!-- AD BANNERS -->
 <div id="adBannersWrap" style="max-width:1200px;margin:16px auto;padding:0 16px;display:none">
@@ -1017,6 +1018,13 @@ const REFERRAL_CODES = {
 
 
 // ===== CLUB / POINTS / ONE-TIME CODES (Oct 2026) =====
+// Ramadan link above the products, only until Eid (page: seo/ramadan.mjs)
+function ramLine(){
+  const e=document.getElementById('ramLine'); if(!e) return;
+  if(new Date()>new Date('2027-03-11')){ e.remove(); return; }
+  const l=currentLang==='fa'||currentLang==='hu'?currentLang:'en';
+  e.innerHTML=`<a href="/${l}/ramadan/" style="display:block;margin:12px 16px 0;padding:10px 16px;border-radius:12px;background:#0f5c36;color:#fff;text-align:center;font-weight:700;text-decoration:none">🌙 ${L3('ماه رمضان: خرما، افطار و ساعت افطار بوداپست','Ramadan: dates, iftar food and Budapest iftar times','Ramadán: datolya, iftár ételek és budapesti iftár időpontok')}</a>`;
+}
 function L3(fa,en,hu){ return currentLang==='fa'?fa:currentLang==='hu'?hu:en; }
 function escH(v){ return String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 const ERR_TXT = {
@@ -1334,7 +1342,7 @@ function setLang(lang){
   safeSet('nameLabel',t.nameLabel);
   safeSet('phoneLabel',t.phoneLabel);
   safeSet('noteLabel',t.noteLabel);
-  safeSet('submitOrderBtn',t.submitOrder);
+  safeSet('submitOrderBtn',t.submitOrder); ramLine();
   safeSet('cancelOrderBtn',t.cancel);
   safeSet('successTitle',t.successTitle);
   safeSet('successBtn',t.successBtn);

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { ABOUT } from './about.mjs';
+import RAM, { YEAR, TIMES, NAMES, GROUPS } from './ramadan.mjs';
 
 const ROOT = process.env.SITE_ROOT || process.cwd();
 const SITE = 'https://aradimcf.com';
@@ -98,11 +99,13 @@ const T = {
   fa: { dir: 'rtl', home: '/fa/', homeN: 'خانه', all: 'همهٔ محصولات', cat: 'محصولات', store: 'فروشگاه ایرانی و بین‌المللی در بوداپست', inS: 'موجود', outS: 'فعلاً ناموجود', order: 'سفارش در فروشگاه آنلاین', wa: 'پرسش در واتساپ', ship: 'ارسال و پست', same: 'محصولات دیگر این دسته', post: 'ارسال با پست به سراسر مجارستان و کشورهای دیگر ممکن است. هزینهٔ پست ابتدا به‌صورت علی‌الحساب اعلام می‌شود و پس از ارسال، مابه‌التفاوت آن بر اساس هزینهٔ واقعی با شما تسویه می‌شود.', cool: 'این محصول باید خنک بماند و با پست ارسال نمی‌شود. از فروشگاه تحویل بگیرید یا در بوداپست با پیک سفارش دهید.', pick: 'تحویل از فروشگاه در بوداپست یا ارسال با پیک در بوداپست (۲٬۰۰۰ تا ۳٬۰۰۰ فورینت).', buy: n => `${n} | خرید در بوداپست و با پست | آرادی مارکت`, desc: (n, p, c) => `${n}: ${p} در آرادی مارکت، فروشگاه ایرانی در بوداپست. ${c}. تحویل در فروشگاه، ارسال در بوداپست`, descPost: ' و پست به خارج.', catT: c => `${c} | فروشگاه ایرانی بوداپست | آرادی مارکت`, catD: (c, n) => `${n} محصول در دستهٔ ${c} در آرادی مارکت بوداپست با قیمت، عکس و موجودی. سفارش آنلاین، تحویل در فروشگاه یا ارسال.`, foot: 'دوشنبه تا جمعه ۱۰ تا ۱۳ و ۱۵ تا ۲۰ · شنبه ۱۰ تا ۱۴ · یکشنبه تعطیل', price: 'قیمت' },
 };
 const GLASS_T = { en: 'Glass jars and bottles need extra packing, so please ask us before ordering by post.', hu: 'Az üveges termékek külön csomagolást igényelnek, ezért postai rendelés előtt kérdezzen rá.', fa: 'شیشه و بطری بسته‌بندی ویژه می‌خواهد؛ لطفاً پیش از سفارش پستی بپرسید.' };
-const LN = { en: 'English', hu: 'Magyar', fa: 'فارسی', de: 'Deutsch' };
+const LN = { en: 'English', hu: 'Magyar', fa: 'فارسی', de: 'Deutsch', ar: 'العربية', tr: 'Türkçe' };
 const ft = (n, l) => l === 'fa' ? n.toLocaleString('fa-IR') + ' فورینت' : l === 'hu' ? n.toLocaleString('hu-HU', { useGrouping: 'always' }).replace(/\s/g, ' ') + ' Ft' : n.toLocaleString('en-US') + ' Ft';
 const ci = l => LANGS.indexOf(l);
 const wa = t => 'https://wa.me/36705945722?text=' + encodeURIComponent(t);
-const U = { p: (l, i) => `/${l}/p/${i.slug}/`, c: (l, c) => `/${l}/c/${c.replace('_', '-')}/`, all: l => `/${l}/products/`, s: l => `/${l}/shipping/` };
+const U = { p: (l, i) => `/${l}/p/${i.slug}/`, c: (l, c) => `/${l}/c/${c.replace('_', '-')}/`, all: l => `/${l}/products/`, s: l => `/${l}/shipping/`, r: l => `/${RAM[l] ? l : 'en'}/ramadan/` };
+const TODAY = process.env.TODAY || new Date().toISOString().slice(0, 10);
+const SEASON = TODAY >= YEAR.from && TODAY <= YEAR.until; // Ramadan links and dates are shown only then
 const STORE = { '@type': 'GroceryStore', '@id': SITE + '/#store', name: 'Arádi Market', url: SITE + '/' };
 
 const CSS = `@font-face{font-family:Inter;src:url(/fonts/inter-latin.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-200B,U+2010-206F,U+20AC,U+2122,U+2212}
@@ -112,7 +115,7 @@ const CSS = `@font-face{font-family:Inter;src:url(/fonts/inter-latin.woff2) form
 :root{--g:#1a7a4a;--gd:#0f5c36;--gold:#c9933a;--bg:#faf6ef;--card:#fff;--tx:#2d2318;--mut:#6b5d4f;--line:#eadfcc;--lk:#14663d}
 @media (prefers-color-scheme:dark){:root{--bg:#16130f;--card:#211c16;--tx:#f2eadb;--mut:#bfae98;--line:#3a3127;--lk:#7fd1a5}}
 *{box-sizing:border-box;margin:0;padding:0}body{font-family:Inter,Vazirmatn,system-ui,sans-serif;background:var(--bg);color:var(--tx);line-height:1.7}
-a{color:var(--lk)}html[lang=fa] body{font-family:Vazirmatn,VazirLatin,Tahoma,sans-serif;line-height:1.95}html[lang=fa] h1{line-height:1.55}html[lang=fa] ol{list-style-type:persian}[lang=fa]{font-family:Vazirmatn,VazirLatin,Tahoma,sans-serif}img{max-width:100%}.w{max-width:1000px;margin:0 auto;padding:0 16px}
+a{color:var(--lk)}html[lang=fa] body{font-family:Vazirmatn,VazirLatin,Tahoma,sans-serif;line-height:1.95}html[lang=fa] h1{line-height:1.55}html[lang=ar] body{font-family:Vazirmatn,VazirLatin,Tahoma,sans-serif;line-height:1.95}html[lang=ar] h1{line-height:1.55}.tm{max-width:720px}html[lang=fa] ol{list-style-type:persian}[lang=fa]{font-family:Vazirmatn,VazirLatin,Tahoma,sans-serif}img{max-width:100%}.w{max-width:1000px;margin:0 auto;padding:0 16px}
 header{background:var(--gd);color:#fff}header .w{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding-top:12px;padding-bottom:12px}
 header a{color:#fff;text-decoration:none}.b{display:flex;gap:10px;align-items:center;font-weight:800;margin-inline-end:auto}.b img{border-radius:10px;background:#fff}
 .cr{font-size:14px;color:var(--mut);margin:18px 0}h1{font-size:clamp(24px,5vw,34px);line-height:1.3}h2{font-size:20px;margin:32px 0 12px}
@@ -127,6 +130,7 @@ header a{color:#fff;text-decoration:none}.b{display:flex;gap:10px;align-items:ce
 .gr a{display:block;height:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;color:var(--tx)}
 .gr span{display:block;padding:8px 12px 0;font-size:15px;line-height:1.45}.gr b{display:block;padding:4px 12px 12px}.gr small{color:var(--mut);font-weight:400}
 .cs{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:16px 0 24px}.cs a{display:block;padding:7px 14px;border-radius:20px;background:var(--card);border:1px solid var(--line);text-decoration:none}
+.tm{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}.tm td{white-space:nowrap}.tm th,.tm td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:start;vertical-align:bottom}.tm th{font-size:13px;line-height:1.4;color:var(--mut)}.tm .fr td{background:var(--card)}.tw{overflow-x:auto}
 .tx{max-width:720px}.tx p,.tx ul,.tx ol{margin:0 0 12px}.tx ul,.tx ol{padding-inline-start:22px}.tx .ct{margin:0 0 12px}
 footer{margin-top:48px;border-top:1px solid var(--line);color:var(--mut);font-size:14px;text-align:center;padding:24px 0 40px}footer p{margin-bottom:8px}
 .azc{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 7px;font:500 12px/1.4 Inter,system-ui,sans-serif;color:var(--mut);text-decoration:none;direction:ltr;padding:14px 8px}.azc img{width:18px;height:18px;object-fit:contain}.azc b{color:#9a7414;letter-spacing:.05em}@media(prefers-color-scheme:dark){.azc b{color:#C9A84C}}@media(max-width:520px){.azs{display:none}.azu{flex-basis:100%;text-align:center}}`;
@@ -136,7 +140,7 @@ function page({ l, title, desc, url, alts, ld, body, img, noindex }) {
   const nav = T[l] ? l : 'en';
   const alt = noindex ? '' : Object.entries(alts).map(([k, v]) => `<link rel="alternate" hreflang="${k}" href="${SITE}${v}">`).join('\n') + `\n<link rel="alternate" hreflang="x-default" href="${SITE}${alts.en || alts.hu || alts.fa}">`;
   return `<!DOCTYPE html>
-<html lang="${l}" dir="${t.dir}">
+<html lang="${l}" dir="${l === 'ar' ? 'rtl' : t.dir}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -148,13 +152,13 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(img || SITE + '/og-logo.jpg')}">
 <link rel="icon" href="/favicon-48.png">
-<link rel="preload" href="/fonts/${l === 'fa' ? 'vazirmatn-arabic' : 'inter-latin'}.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/${l === 'fa' || l === 'ar' ? 'vazirmatn-arabic' : 'inter-latin'}.woff2" as="font" type="font/woff2" crossorigin>
 ${(ld || []).map(o => `<script type="application/ld+json">${json(o)}</script>`).join('\n')}
 <script defer src="/ga.js"></script>
 <style>${CSS}</style>
 </head>
 <body>
-<header><div class="w"><a class="b" href="${t.home}"><img src="/icon-192.png" alt="" width="40" height="40">ARÁDI Market</a><a href="${U.all(nav)}">${LABEL[l].all}</a><a href="${U.s(S)}">${LABEL[l].ship}</a><a href="/shop${T[l] ? '?lang=' + l : '?lang=en'}">🛒 ${LABEL[l].shop}</a></div></header>
+<header><div class="w"><a class="b" href="${l === 'ar' || l === 'tr' ? `/${l}/` : t.home}"><img src="/icon-192.png" alt="" width="40" height="40">ARÁDI Market</a><a href="${U.all(nav)}">${LABEL[l].all}</a><a href="${U.s(S)}">${LABEL[l].ship}</a><a href="/shop${T[l] ? '?lang=' + l : '?lang=en'}">🛒 ${LABEL[l].shop}</a></div></header>
 <main class="w">
 ${body}
 </main>
@@ -162,7 +166,7 @@ ${body}
 <p>${Object.entries(alts || {}).filter(([k]) => k !== l).map(([k, v]) => `<a href="${v}" hreflang="${k}" lang="${k}">${LN[k]}</a>`).join(' · ')}</p>
 <p><bdi>Balázs Béla utca 39, 1095 Budapest</bdi> · <a href="tel:+36705945722" dir="ltr" style="white-space:nowrap">+36 70 594 5722</a></p>
 <p>${LABEL[l].foot}</p>
-${AZRIM}
+${SEASON ? `<p>🌙 <a href="${U.r(l)}">${RAM[l].h}</a></p>\n` : ''}${AZRIM}
 </div></footer>
 </body>
 </html>
@@ -172,6 +176,7 @@ const AZRIM = '<a class="azc" href="https://www.azrimstudio.com/?utm_source=arad
 const LABEL = {
   en: { all: 'Products', ship: 'Shipping', shop: 'Online shop', foot: T.en.foot }, hu: { all: 'Termékek', ship: 'Szállítás', shop: 'Webshop', foot: T.hu.foot },
   fa: { all: 'محصولات', ship: 'ارسال', shop: 'فروشگاه آنلاین', foot: T.fa.foot }, de: { all: 'Produkte', ship: 'Versand', shop: 'Onlineshop', foot: 'Mo–Fr 10–13 und 15–20 Uhr · Sa 10–14 Uhr · So geschlossen' },
+  ar: { all: 'المنتجات', ship: 'الشحن', shop: 'المتجر الإلكتروني', foot: 'الاثنين–الجمعة 10–13 و15–20 · السبت 10–14 · الأحد مغلق' }, tr: { all: 'Ürünler', ship: 'Gönderim', shop: 'Online mağaza', foot: 'Pzt–Cum 10–13 ve 15–20 · Cmt 10–14 · Pazar kapalı' },
 };
 const crumbs = list => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: list.map(([n, u], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: SITE + u })) });
 const crumbHtml = list => `<nav class="cr">${list.map(([n, u], i) => i < list.length - 1 ? `<a href="${u}">${esc(n)}</a> › ` : esc(n)).join('')}</nav>`;
@@ -197,6 +202,34 @@ for (const [l, s] of Object.entries(SHIP)) {
     ld: [{ '@context': 'https://schema.org', '@type': 'WebPage', name: s.h, url: SITE + U.s(l), inLanguage: l, about: STORE }],
     body: `<div class="tx"><h1 style="margin:28px 0 12px">${s.h}</h1><p>${s.p}</p><div class="ct"><a class="bt m" href="${wa(s.m)}" rel="noopener">${s.c}</a></div>${s.s.map(([h, b]) => `<h2>${h}</h2>${b}`).join('\n')}</div>` }));
   urls.push([U.s(l), sAlts]);
+}
+// ---------- Ramadan page ----------
+const rAlts = Object.fromEntries(Object.keys(RAM).map(l => [l, U.r(l)]));
+const byId = new Map(items.map(i => [String(i.id), i]));
+for (const [l, s] of Object.entries(RAM)) {
+  const pl = LANGS.includes(l) ? l : 'en', k = ['ar', 'tr', 'de'].indexOf(l);
+  const nm = i => k < 0 ? i.name[l] : (NAMES[i.id] || [])[k];
+  const money = n => pl === l ? ft(n, l) : n.toLocaleString(l === 'ar' ? 'en-US' : 'de-DE') + ' Ft';
+  const outT = { ar: 'غير متوفر حالياً', tr: 'şu an yok', de: 'zurzeit nicht verfügbar' }[l] || T[pl].outS;
+  const groups = GROUPS.map(g => g.map(id => byId.get(String(id))).filter(i => i && nm(i)).sort((a, b) => a.out - b.out));
+  const cards = g => `<ul class="gr">${g.map(i => `<li><a href="${U.p(pl, i)}"${pl === l ? '' : ' hreflang="en"'}>${i.img ? `<img class="ph" src="${esc(i.img)}" alt="${esc(nm(i))}" loading="lazy" width="300" height="300">` : `<img class="ph np" src="/img/cats/${i.cats[0]}.webp" alt="" loading="lazy" width="300" height="300">`}<span>${esc(nm(i))}</span><b>${money(i.price)}${i.out ? ` <small>${outT}</small>` : ''}</b></a></li>`).join('')}</ul>`;
+  const loc = l === 'fa' ? 'fa-IR-u-ca-gregory' : l === 'ar' ? 'ar-EG-u-nu-latn' : l === 'en' ? 'en-GB' : l;
+  const day = (d, o) => new Date(d + 'T12:00:00Z').toLocaleDateString(loc, { timeZone: 'UTC', ...o });
+  const hm = x => l === 'fa' ? x.replace(/\d/g, c => '۰۱۲۳۴۵۶۷۸۹'[c]) : x;
+  const table = `<h2 id="times">${s.tt}</h2><div class="tw"><table class="tm"><thead><tr>${s.th.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${TIMES.map((r, n) => `<tr${new Date(r[0]).getUTCDay() === 5 ? ' class="fr"' : ''}><td>${(n + 1).toLocaleString(l === 'fa' ? 'fa-IR' : 'en-US')}</td><td>${day(r[0], { weekday: 'short', day: 'numeric', month: 'short' })}</td>${r.slice(1).map(x => `<td>${hm(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p style="color:var(--mut);margin-top:12px;max-width:720px">${s.tn}</p>`;
+  const lead = groups[0].find(i => i.img && !i.out) || groups[0][0], home = l === 'ar' || l === 'tr' ? `/${l}/` : T[pl].home;
+  const plain = x => x.replace(/<[^>]+>/g, '');
+  const qs = SEASON ? [[s.dt, s.dp], ...s.q] : s.q, flat = groups.flat().filter(i => !i.out);
+  write(`${l}/ramadan/index.html`, page({ l, title: SEASON ? s.t : s.t0, desc: SEASON ? s.d : s.d0, url: U.r(l), alts: rAlts, img: lead && lead.img,
+    ld: [{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: s.h, description: SEASON ? s.d : s.d0, url: SITE + U.r(l), inLanguage: l, about: STORE,
+      mainEntity: { '@type': 'ItemList', numberOfItems: flat.length, itemListElement: flat.map((i, n) => ({ '@type': 'ListItem', position: n + 1, name: nm(i), url: SITE + U.p(pl, i) })) } },
+    { '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: l, mainEntity: qs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: plain(a) } })) },
+    crumbs([[l === pl ? T[pl].homeN : 'Arádi Market', home], [s.h, U.r(l)]])],
+    body: `<div class="tx"><h1 style="margin:28px 0 12px">${s.h}</h1><p>${s.p}</p><div class="ct"><a class="bt m" href="/shop?lang=${pl}">${s.c}</a><a class="bt" href="${esc(wa(s.m))}" rel="noopener">${s.w}</a>${SEASON ? `<a class="bt" href="#times">${s.tt}</a>` : ''}</div>${SEASON ? `<h2>${s.dt}</h2><p>${s.dp}</p>` : ''}</div>
+${groups.map((g, n) => g.length ? `<h2>${s.g[n]}</h2>${cards(g)}` : '').join('\n')}
+${SEASON ? table : ''}
+<div class="tx"><h2>${s.b}</h2><ul>${s.bl.map(x => `<li>${x}</li>`).join('')}</ul><h2>${s.r}</h2><p>${s.rp}</p><ul>${s.ri.map(x => `<li>${x}</li>`).join('')}</ul><ol>${s.rs.map(x => `<li>${x}</li>`).join('')}</ol><h2>${s.e}</h2><p>${s.ep}</p><h2>${s.f}</h2>${s.q.map(([q, a]) => `<h3 style="font-size:17px;margin:14px 0 4px">${q}</h3><p>${a}</p>`).join('')}</div>` }));
+  urls.push([U.r(l), rAlts]);
 }
 const keep = new Set();
 for (const l of LANGS) {

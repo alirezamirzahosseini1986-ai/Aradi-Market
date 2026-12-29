@@ -1,6 +1,11 @@
 name: SEO pages
 on:
   workflow_dispatch:
+    inputs:
+      indexnow_all:
+        description: Send every address to IndexNow
+        type: boolean
+        default: false
   schedule:
     - cron: '20 2 * * *'
 permissions:
@@ -12,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - name: Build pages from the live catalog
         run: node seo/build.mjs
       - name: Save and publish if something changed
@@ -20,6 +27,7 @@ jobs:
         run: |
           git add -A
           if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          echo "changed=1" >> "$GITHUB_ENV"
           git config user.name "aradi-seo"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git commit -m "SEO pages: update from catalog"
@@ -27,3 +35,8 @@ jobs:
           git push
           # a push made with this token does not start a Pages build by itself
           gh api -X POST "repos/${{ github.repository }}/pages/builds"
+      - name: Tell search engines (IndexNow)
+        if: env.changed == '1' || inputs.indexnow_all
+        run: |
+          sleep 90
+          node seo/indexnow.mjs ${{ inputs.indexnow_all && 'all' || '' }}
