@@ -38,5 +38,5 @@ jobs:
       - name: Tell search engines (IndexNow)
         if: env.changed == '1' || inputs.indexnow_all
         run: |
-          sleep 90
+          sleep 150
           node seo/indexnow.mjs ${{ inputs.indexnow_all && 'all' || '' }}
