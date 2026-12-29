@@ -230,7 +230,6 @@ body.en .cart-sidebar.open,body.hu .cart-sidebar.open{transform:translateX(0)}
     <div id="productsSection"></div>
   </div>
 </main>
-<div class="pv-line" data-pv="foot" style="font-size:12px;line-height:1.7;color:var(--gray);text-align:center;margin:8px 0"><a href="/en/privacy/">Privacy and company details</a></div>
 
 <!-- CART SIDEBAR -->
 <div class="cart-overlay" id="cartOverlay" onclick="toggleCart()"></div>
@@ -638,7 +637,6 @@ body.en .cart-sidebar.open,body.hu .cart-sidebar.open{transform:translateX(0)}
 </div>
 <div class="form-group" id="pointsGroup" style="background:var(--green-l);border-radius:10px;padding:10px 12px"><div id="pointsBox"></div></div>
 <button class="submit-order-btn" onclick="submitOrder()" id="submitOrderBtn">✅ ثبت سفارش</button>
-<div class="pv-line" data-pv="" style="font-size:12px;line-height:1.7;color:var(--gray);text-align:center;margin:8px 0"></div>
       <button onclick="closeOrderModal()" style="width:100%;background:none;border:none;color:var(--gray);margin-top:8px;padding:10px;cursor:pointer;font-size:13px" id="cancelOrderBtn">انصراف</button>
     </div>
     <div class="order-success" id="orderSuccess">
@@ -1008,14 +1006,6 @@ const REFERRAL_CODES = {
 
 
 // ===== CLUB / POINTS / ONE-TIME CODES (Oct 2026) =====
-// short privacy line under every form that asks for personal data (text of the notice: seo/privacy.mjs)
-function privLine(kind){
-  const l=currentLang==='fa'||currentLang==='hu'?currentLang:'en', a=t=>`<a href="/${l}/privacy/" target="_blank" rel="noopener" style="color:var(--green);text-decoration:underline">${t}</a>`;
-  if(kind==='foot') return '<bdi>Avicenna European Exhibition Events Kft.</bdi> · '+a(L3('حریم خصوصی و مشخصات شرکت','Privacy and company details','Adatkezelés és cégadatok'));
-  const club=kind==='club'?L3('با عضویت، قبول می‌کنید که پیام‌های باشگاه (پیشنهادها و هدیهٔ تولد) را بگیرید. هر وقت بخواهید قطع می‌شود. ','By joining you agree to receive club messages (offers and a birthday gift). You can stop them at any time. ','A csatlakozással hozzájárul, hogy klubüzeneteket (ajánlatok, születésnapi ajándék) küldjünk. Bármikor leállíthatja. '):'';
-  return club+L3('اطلاعات شما چطور استفاده می‌شود: ','How we use your data: ','Így kezeljük az adatait: ')+a(L3('حریم خصوصی','privacy notice','adatkezelési tájékoztató'));
-}
-function privRefresh(){ document.querySelectorAll('.pv-line').forEach(e=>{ e.innerHTML=privLine(e.dataset.pv); }); }
 function L3(fa,en,hu){ return currentLang==='fa'?fa:currentLang==='hu'?hu:en; }
 function escH(v){ return String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 const ERR_TXT = {
@@ -1333,7 +1323,7 @@ function setLang(lang){
   safeSet('nameLabel',t.nameLabel);
   safeSet('phoneLabel',t.phoneLabel);
   safeSet('noteLabel',t.noteLabel);
-  safeSet('submitOrderBtn',t.submitOrder); privRefresh();
+  safeSet('submitOrderBtn',t.submitOrder);
   safeSet('cancelOrderBtn',t.cancel);
   safeSet('successTitle',t.successTitle);
   safeSet('successBtn',t.successBtn);
@@ -2451,7 +2441,7 @@ function sendChatMsg(){
 
   // Address
   if(q.includes('آدرس')||q.includes('كجا')||q.includes('کجا')||q.includes('address')||q.includes('cím')||q.includes('hol')||q.includes('location')||q.includes('találom')){
-    const addr='📍 Budapest, Balázs Béla u. 39, 1094';
+    const addr='📍 Budapest, Balázs Béla u. 39, 1095';
     const map='🗺️ https://maps.app.goo.gl/hiJrX1VFndNud6Au9';
     if(lang==='fa') reply=addr+'\n'+map;
     else if(lang==='hu') reply=addr+'\n'+map;
@@ -2588,9 +2578,9 @@ function sendChatMsg(){
 
   // About
   } else if(q.includes('شما')||q.includes('فروشگاه')||q.includes('about')||q.includes('rólatok')||q.includes('ki vagy')||q.includes('who are')){
-    if(lang==='fa') reply='🛒 ARÁDI Market:\n\nسوپرمارکت ایرانی و بین‌المللی در بوداپست\n\n✅ محصولات غذایی اصیل ایرانی\n✅ صنایع دستی خاورمیانه\n✅ ارسال به درب منزل\n\n📍 Budapest, Balázs Béla u. 39, 1094';
-    else if(lang==='hu') reply='🛒 ARÁDI Market:\n\nIráni és nemzetközi szupermarket Budapesten\n\n✅ Eredeti iráni élelmiszerek\n✅ Közel-keleti kézművesség\n✅ Házhozszállítás\n\n📍 Budapest, Balázs Béla u. 39, 1094';
-    else reply='🛒 ARÁDI Market:\n\nIranian & International supermarket in Budapest\n\n✅ Authentic Persian foods\n✅ Middle Eastern handicrafts\n✅ Home delivery\n\n📍 Budapest, Balázs Béla u. 39, 1094';
+    if(lang==='fa') reply='🛒 ARÁDI Market:\n\nسوپرمارکت ایرانی و بین‌المللی در بوداپست\n\n✅ محصولات غذایی اصیل ایرانی\n✅ صنایع دستی خاورمیانه\n✅ ارسال به درب منزل\n\n📍 Budapest, Balázs Béla u. 39, 1095';
+    else if(lang==='hu') reply='🛒 ARÁDI Market:\n\nIráni és nemzetközi szupermarket Budapesten\n\n✅ Eredeti iráni élelmiszerek\n✅ Közel-keleti kézművesség\n✅ Házhozszállítás\n\n📍 Budapest, Balázs Béla u. 39, 1095';
+    else reply='🛒 ARÁDI Market:\n\nIranian & International supermarket in Budapest\n\n✅ Authentic Persian foods\n✅ Middle Eastern handicrafts\n✅ Home delivery\n\n📍 Budapest, Balázs Béla u. 39, 1095';
 
   // Instagram / Social
   } else if(q.includes('اینستاگرام')||q.includes('instagram')||q.includes('social')||q.includes('شبکه')){
@@ -2811,7 +2801,7 @@ function openLoyaltyModal(prefillPhone){
   document.getElementById('loyaltySubmitBtn').textContent=L3('⭐ عضو می‌شوم','⭐ Join now','⭐ Csatlakozom');
   document.getElementById('loyaltyCancelBtn').textContent=L3('انصراف','Cancel','Mégsem');
   document.getElementById('lyMyPointsLink').textContent=L3('قبلاً عضو شده‌اید؟ امتیازتان را ببینید ←','Already a member? See your points →','Már tag? Nézze meg pontjait →');
-  document.getElementById('loyaltyFormView').style.display='block'; privRefresh();
+  document.getElementById('loyaltyFormView').style.display='block';
   document.getElementById('loyaltySuccessView').style.display='none';
   document.getElementById('loyaltyPointsView').style.display='none';
   document.getElementById('loyaltyModal').classList.add('open');
@@ -3283,7 +3273,6 @@ document.getElementById('oPhone')?.addEventListener('input',()=>{ if(memberInfo&
       <div id="lyFields" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"></div>
 
       <button onclick="joinLoyaltyClub()" style="width:100%;background:var(--green);color:white;border:none;padding:13px;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;margin-top:8px" id="loyaltySubmitBtn">⭐ Join Now</button>
-      <div class="pv-line" data-pv="club" style="font-size:12px;line-height:1.7;color:var(--gray);text-align:center;margin:8px 0"></div>
       <button onclick="closeModal('loyaltyModal')" style="width:100%;background:none;border:none;color:var(--gray);padding:8px;cursor:pointer;font-size:12px;margin-top:4px" id="loyaltyCancelBtn">Cancel</button>
     </div>
 
@@ -4835,7 +4824,7 @@ function dqPostcode(){ return (document.getElementById('oPostcode')?.value||'').
 function dqPaid(){ const t=getOrderTotals(); return Math.max(0,(t.total||0)-(t.deliv||0)); }
 function dqFmt(n){ return Number(n||0).toLocaleString(); }
 
-// postcode → district for Budapest (1094 → IX); outside Budapest → «out»
+// postcode → district for Budapest (1095 → IX); outside Budapest → «out»
 function dqSyncDistrict(){
   const pc=dqPostcode(), sel=document.getElementById('oDistrict'); if(!sel) return;
   if(!/^\d{4}$/.test(pc)) return;
@@ -4929,7 +4918,7 @@ async function dqLoadPromo(){
 (function(){
   const addr=document.getElementById('oAddress'); if(!addr) return;
   const g=document.createElement('div'); g.className='form-group';
-  g.innerHTML='<label id="pcLabel"></label><input type="text" id="oPostcode" inputmode="numeric" maxlength="4" placeholder="1094" style="direction:ltr;text-align:left">';
+  g.innerHTML='<label id="pcLabel"></label><input type="text" id="oPostcode" inputmode="numeric" maxlength="4" placeholder="1095" style="direction:ltr;text-align:left">';
   addr.closest('.form-group').parentNode.insertBefore(g, addr.closest('.form-group'));
   const sel=document.getElementById('oDistrict');
   if(sel&&!sel.querySelector('option[value="out"]')){ const o=document.createElement('option'); o.value='out'; o.textContent='Budapesten kívül / Outside Budapest'; sel.appendChild(o); }
@@ -5139,7 +5128,6 @@ function gkTab(t,code){
      <div style="font-size:13px;font-weight:700;margin-top:10px">${L3('پرداخت','Payment','Fizetés')}</div>
      <div class="gk-pay">${[['revolut','Revolut'],['wise','Wise'],['store',L3('در فروشگاه','In store','Az üzletben')]].map(([k,l])=>`<button class="${GK.pay===k?'on':''}" onclick="GK.pay='${k}';this.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===this))">${l}</button>`).join('')}</div>
      <button class="gk-go" id="gkBuyBtn" onclick="gkBuy()">🎁 ${L3('ثبت درخواست کارت هدیه','Request the gift card','Ajándékkártya igénylése')}</button>
-     <div class="pv-line" data-pv="" style="font-size:12px;line-height:1.7;color:var(--gray);text-align:center;margin:8px 0">${privLine('')}</div>
      <div id="gkOut" style="margin-top:10px;font-size:13px;line-height:1.8"></div>`;
     try{ const m=JSON.parse(localStorage.getItem('aradi_member')||'null'); if(m){ if(m.name) document.getElementById('gkName').value=m.name; if(m.phone) document.getElementById('gkPhone').value=m.phone; } }catch(e){}
   } else {
@@ -5825,7 +5813,7 @@ db.rpc=async function(fn,args){
   const jset=(k,v)=>{ try{ st()&&st().setItem(k,JSON.stringify(v)); }catch(e){} };
   const rnd=()=>{ try{ const a=new Uint8Array(24); crypto.getRandomValues(a); return Array.from(a,b=>b.toString(16).padStart(2,'0')).join(''); }catch(e){ return String(Math.random()).slice(2)+String(Date.now())+String(Math.random()).slice(2); } };
   const val=id=>(document.getElementById(id)?.value||'').trim();
-  const SHOP_ADDR='Balázs Béla u. 39, 1094 Budapest';
+  const SHOP_ADDR='Balázs Béla u. 39, 1095 Budapest';
   const roman=n=>['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI','XXII','XXIII'][Number(n)]||n;
 
   // ============ 1) pickup or delivery: always an explicit choice ============
@@ -6062,7 +6050,7 @@ db.rpc=async function(fn,args){
           <input type="text" id="lyPc" inputmode="numeric" maxlength="4" placeholder="${L3('کد پستی','Postcode','Irsz.')}" style="${IN};direction:ltr;text-align:center">
           <input type="text" id="lyStreet" placeholder="${L3('خیابان و پلاک، زنگ، طبقه','Street and number, bell, floor','Utca, házszám, csengő, emelet')}" style="${IN};direction:ltr">
         </div>
-        <div id="lyCityTxt" style="font-size:11.5px;color:var(--gray);margin-top:4px">${L3('مثال: 1094 — Balázs Béla utca 39, 2/5','Example: 1094 — Balázs Béla utca 39, 2/5','Példa: 1094 — Balázs Béla utca 39, 2/5')}</div>
+        <div id="lyCityTxt" style="font-size:11.5px;color:var(--gray);margin-top:4px">${L3('مثال: 1095 — Balázs Béla utca 39, 2/5','Example: 1095 — Balázs Béla utca 39, 2/5','Példa: 1095 — Balázs Béla utca 39, 2/5')}</div>
         <div class="v21-err" id="lyAddrErr"></div>
         <input type="hidden" id="lyAddr">`;
       const pc=document.getElementById('lyPc');
@@ -6076,7 +6064,7 @@ db.rpc=async function(fn,args){
   function lyAddrCheck(){
     const pc=val('lyPc').replace(/\D/g,''), s=val('lyStreet'), err=document.getElementById('lyAddrErr');
     let m='';
-    if(!/^\d{4}$/.test(pc)) m=L3('کد پستی ۴ رقمی را بنویسید (مثلاً 1094).','Enter the 4-digit postcode (e.g. 1094).','Adja meg a 4 jegyű irányítószámot (pl. 1094).');
+    if(!/^\d{4}$/.test(pc)) m=L3('کد پستی ۴ رقمی را بنویسید (مثلاً 1095).','Enter the 4-digit postcode (e.g. 1095).','Adja meg a 4 jegyű irányítószámot (pl. 1095).');
     else if(s.length<6||!/\d/.test(s)||!/[A-Za-zÀ-ɏ\u0600-\u06FF]{3,}/.test(s)||/^\s*(budapest|bp\.?)\s*[,\-]?\s*((district|ker(ület)?)\s*\w*)?\s*\.?\s*$/i.test(s))
       m=L3('لطفاً آدرس کامل را بنویسید: نام خیابان و شمارهٔ پلاک (فقط نام شهر یا منطقه کافی نیست).','Please enter your full address: street name and house number (a city or district alone is not enough).','Kérjük, a teljes címet adja meg: utca és házszám (a város vagy kerület nem elég).');
     if(err){ err.textContent=m; err.style.display=m?'block':'none'; }

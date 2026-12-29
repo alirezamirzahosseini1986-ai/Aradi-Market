@@ -2971,7 +2971,7 @@ function orderSlipBlock(o,lang){
   const rows=(o.items||[]).map(i=>`<tr><td>${E(printName(i,lang))}</td><td style="text-align:center">${i.qty}</td><td style="text-align:${end}">${f(i.price)}</td><td style="text-align:${end}">${f((i.price||0)*(i.qty||0))}</td></tr>`).join('');
   const line=(l,v,c)=>`<div class="ln"${c?` style="color:${c}"`:''}><span>${l}</span><span dir="ltr">${v}</span></div>`;
   return `<div class="rcpt" data-lang="${lang}" dir="${T.dir}">
-  <h2>🛒 ARÁDI Market</h2><div class="sub">Balázs Béla u. 39, 1094 Budapest · +36 70 594 5722 · aradimcf.com</div>
+  <h2>🛒 ARÁDI Market</h2><div class="sub">Balázs Béla u. 39, 1095 Budapest · +36 70 594 5722 · aradimcf.com</div>
   <div class="ttl">${T.title}</div>
   <div class="info">
    ${line(T.no,'<b>'+E(o.order_id)+'</b>')}
