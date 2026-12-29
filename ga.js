@@ -32,6 +32,8 @@
     ar:['نودّ استخدام ملفات تعريف الارتباط من Google Analytics لمعرفة عدد الزيارات والصفحات المفيدة. لا نستخدمها للإعلانات، ويمكنك تغيير اختيارك في أي وقت.','موافق','رفض','إعدادات ملفات تعريف الارتباط'],
     tr:['Ziyaretleri saymak ve hangi sayfaların yararlı olduğunu görmek için Google Analytics çerezlerini kullanmak istiyoruz. Reklam için kullanılmaz. Kararınızı istediğiniz zaman değiştirebilirsiniz.','Kabul et','Reddet','Çerez ayarları']
   };
+  var P={en:'Privacy notice',hu:'Adatkezelési tájékoztató',fa:'حریم خصوصی',de:'Datenschutz (Englisch)',ar:'الخصوصية (بالإنجليزية)',tr:'Gizlilik (İngilizce)'};
+  function pUrl(l){ return '/'+(l==='hu'||l==='fa'?l:'en')+'/privacy/'; }
   function lang(){ var l=(document.documentElement.lang||'en').slice(0,2); return T[l]?l:'en'; }
   var box, link;
   function paint(){
@@ -39,7 +41,7 @@
     if(link) link.textContent=t[3];
     if(!box) return;
     box.dir=rtl?'rtl':'ltr'; box.lang=l;
-    box.children[0].textContent=t[0]; box.children[1].children[0].textContent=t[1]; box.children[1].children[1].textContent=t[2];
+    box.children[0].textContent=t[0]+' '; var a=document.createElement('a'); a.href=pUrl(l); a.textContent=P[l]; a.style.cssText='color:#14663d;text-decoration:underline'; box.children[0].appendChild(a); box.children[1].children[0].textContent=t[1]; box.children[1].children[1].textContent=t[2];
   }
   function show(){
     if(box) return;

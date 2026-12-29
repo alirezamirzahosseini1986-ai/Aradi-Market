@@ -230,6 +230,7 @@ body.en .cart-sidebar.open,body.hu .cart-sidebar.open{transform:translateX(0)}
     <div id="productsSection"></div>
   </div>
 </main>
+<div class="pv-line" data-pv="foot" style="font-size:12px;line-height:1.7;color:var(--gray);text-align:center;margin:8px 0"><a href="/en/privacy/">Privacy and company details</a></div>
 
 <!-- CART SIDEBAR -->
 <div class="cart-overlay" id="cartOverlay" onclick="toggleCart()"></div>
@@ -637,6 +638,7 @@ body.en .cart-sidebar.open,body.hu .cart-sidebar.open{transform:translateX(0)}
 </div>
 <div class="form-group" id="pointsGroup" style="background:var(--green-l);border-radius:10px;padding:10px 12px"><div id="pointsBox"></div></div>
 <button class="submit-order-btn" onclick="submitOrder()" id="submitOrderBtn">✅ ثبت سفارش</button>
+<div class="pv-line" data-pv="" style="font-size:12px;line-height:1.7;color:var(--gray);text-align:center;margin:8px 0"></div>
       <button onclick="closeOrderModal()" style="width:100%;background:none;border:none;color:var(--gray);margin-top:8px;padding:10px;cursor:pointer;font-size:13px" id="cancelOrderBtn">انصراف</button>
     </div>
     <div class="order-success" id="orderSuccess">
@@ -1006,6 +1008,14 @@ const REFERRAL_CODES = {
 
 
 // ===== CLUB / POINTS / ONE-TIME CODES (Oct 2026) =====
+// short privacy line under every form that asks for personal data (text of the notice: seo/privacy.mjs)
+function privLine(kind){
+  const l=currentLang==='fa'||currentLang==='hu'?currentLang:'en', a=t=>`<a href="/${l}/privacy/" target="_blank" rel="noopener" style="color:var(--green);text-decoration:underline">${t}</a>`;
+  if(kind==='foot') return '<bdi>Avicenna European Exhibition Events Kft.</bdi> · '+a(L3('حریم خصوصی و مشخصات شرکت','Privacy and company details','Adatkezelés és cégadatok'));
+  const club=kind==='club'?L3('با عضویت، قبول می‌کنید که پیام‌های باشگاه (پیشنهادها و هدیهٔ تولد) را بگیرید. هر وقت بخواهید قطع می‌شود. ','By joining you agree to receive club messages (offers and a birthday gift). You can stop them at any time. ','A csatlakozással hozzájárul, hogy klubüzeneteket (ajánlatok, születésnapi ajándék) küldjünk. Bármikor leállíthatja. '):'';
+  return club+L3('اطلاعات شما چطور استفاده می‌شود: ','How we use your data: ','Így kezeljük az adatait: ')+a(L3('حریم خصوصی','privacy notice','adatkezelési tájékoztató'));
+}
+function privRefresh(){ document.querySelectorAll('.pv-line').forEach(e=>{ e.innerHTML=privLine(e.dataset.pv); }); }
 function L3(fa,en,hu){ return currentLang==='fa'?fa:currentLang==='hu'?hu:en; }
 function escH(v){ return String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 const ERR_TXT = {
@@ -1323,7 +1333,7 @@ function setLang(lang){
   safeSet('nameLabel',t.nameLabel);
   safeSet('phoneLabel',t.phoneLabel);
   safeSet('noteLabel',t.noteLabel);
-  safeSet('submitOrderBtn',t.submitOrder);
+  safeSet('submitOrderBtn',t.submitOrder); privRefresh();
   safeSet('cancelOrderBtn',t.cancel);
   safeSet('successTitle',t.successTitle);
   safeSet('successBtn',t.successBtn);
@@ -2801,7 +2811,7 @@ function openLoyaltyModal(prefillPhone){
   document.getElementById('loyaltySubmitBtn').textContent=L3('⭐ عضو می‌شوم','⭐ Join now','⭐ Csatlakozom');
   document.getElementById('loyaltyCancelBtn').textContent=L3('انصراف','Cancel','Mégsem');
   document.getElementById('lyMyPointsLink').textContent=L3('قبلاً عضو شده‌اید؟ امتیازتان را ببینید ←','Already a member? See your points →','Már tag? Nézze meg pontjait →');
-  document.getElementById('loyaltyFormView').style.display='block';
+  document.getElementById('loyaltyFormView').style.display='block'; privRefresh();
   document.getElementById('loyaltySuccessView').style.display='none';
   document.getElementById('loyaltyPointsView').style.display='none';
   document.getElementById('loyaltyModal').classList.add('open');
@@ -3273,6 +3283,7 @@ document.getElementById('oPhone')?.addEventListener('input',()=>{ if(memberInfo&
       <div id="lyFields" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"></div>
 
       <button onclick="joinLoyaltyClub()" style="width:100%;background:var(--green);color:white;border:none;padding:13px;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;margin-top:8px" id="loyaltySubmitBtn">⭐ Join Now</button>
+      <div class="pv-line" data-pv="club" style="font-size:12px;line-height:1.7;color:var(--gray);text-align:center;margin:8px 0"></div>
       <button onclick="closeModal('loyaltyModal')" style="width:100%;background:none;border:none;color:var(--gray);padding:8px;cursor:pointer;font-size:12px;margin-top:4px" id="loyaltyCancelBtn">Cancel</button>
     </div>
 
@@ -5128,6 +5139,7 @@ function gkTab(t,code){
      <div style="font-size:13px;font-weight:700;margin-top:10px">${L3('پرداخت','Payment','Fizetés')}</div>
      <div class="gk-pay">${[['revolut','Revolut'],['wise','Wise'],['store',L3('در فروشگاه','In store','Az üzletben')]].map(([k,l])=>`<button class="${GK.pay===k?'on':''}" onclick="GK.pay='${k}';this.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===this))">${l}</button>`).join('')}</div>
      <button class="gk-go" id="gkBuyBtn" onclick="gkBuy()">🎁 ${L3('ثبت درخواست کارت هدیه','Request the gift card','Ajándékkártya igénylése')}</button>
+     <div class="pv-line" data-pv="" style="font-size:12px;line-height:1.7;color:var(--gray);text-align:center;margin:8px 0">${privLine('')}</div>
      <div id="gkOut" style="margin-top:10px;font-size:13px;line-height:1.8"></div>`;
     try{ const m=JSON.parse(localStorage.getItem('aradi_member')||'null'); if(m){ if(m.name) document.getElementById('gkName').value=m.name; if(m.phone) document.getElementById('gkPhone').value=m.phone; } }catch(e){}
   } else {

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { ABOUT } from './about.mjs';
+import { PRIVACY, COMPANY } from './privacy.mjs';
 
 const ROOT = process.env.SITE_ROOT || process.cwd();
 const SITE = 'https://aradimcf.com';
@@ -102,7 +103,7 @@ const LN = { en: 'English', hu: 'Magyar', fa: 'فارسی', de: 'Deutsch' };
 const ft = (n, l) => l === 'fa' ? n.toLocaleString('fa-IR') + ' فورینت' : l === 'hu' ? n.toLocaleString('hu-HU', { useGrouping: 'always' }).replace(/\s/g, ' ') + ' Ft' : n.toLocaleString('en-US') + ' Ft';
 const ci = l => LANGS.indexOf(l);
 const wa = t => 'https://wa.me/36705945722?text=' + encodeURIComponent(t);
-const U = { p: (l, i) => `/${l}/p/${i.slug}/`, c: (l, c) => `/${l}/c/${c.replace('_', '-')}/`, all: l => `/${l}/products/`, s: l => `/${l}/shipping/` };
+const U = { p: (l, i) => `/${l}/p/${i.slug}/`, c: (l, c) => `/${l}/c/${c.replace('_', '-')}/`, all: l => `/${l}/products/`, s: l => `/${l}/shipping/`, v: l => `/${PRIVACY[l] ? l : 'en'}/privacy/` };
 const STORE = { '@type': 'GroceryStore', '@id': SITE + '/#store', name: 'Arádi Market', url: SITE + '/' };
 
 const CSS = `@font-face{font-family:Inter;src:url(/fonts/inter-latin.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-200B,U+2010-206F,U+20AC,U+2122,U+2212}
@@ -127,6 +128,7 @@ header a{color:#fff;text-decoration:none}.b{display:flex;gap:10px;align-items:ce
 .gr a{display:block;height:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;color:var(--tx)}
 .gr span{display:block;padding:8px 12px 0;font-size:15px;line-height:1.45}.gr b{display:block;padding:4px 12px 12px}.gr small{color:var(--mut);font-weight:400}
 .cs{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:16px 0 24px}.cs a{display:block;padding:7px 14px;border-radius:20px;background:var(--card);border:1px solid var(--line);text-decoration:none}
+.pv{width:100%;border-collapse:collapse;margin:0 0 12px}.pv th,.pv td{text-align:start;vertical-align:top;padding:8px 0;border-bottom:1px solid var(--line)}.pv th{width:38%;font-weight:600;color:var(--mut);padding-inline-end:12px}.tx li{margin-bottom:6px}
 .tx{max-width:720px}.tx p,.tx ul,.tx ol{margin:0 0 12px}.tx ul,.tx ol{padding-inline-start:22px}.tx .ct{margin:0 0 12px}
 footer{margin-top:48px;border-top:1px solid var(--line);color:var(--mut);font-size:14px;text-align:center;padding:24px 0 40px}footer p{margin-bottom:8px}
 .azc{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 7px;font:500 12px/1.4 Inter,system-ui,sans-serif;color:var(--mut);text-decoration:none;direction:ltr;padding:14px 8px}.azc img{width:18px;height:18px;object-fit:contain}.azc b{color:#9a7414;letter-spacing:.05em}@media(prefers-color-scheme:dark){.azc b{color:#C9A84C}}@media(max-width:520px){.azs{display:none}.azu{flex-basis:100%;text-align:center}}`;
@@ -162,6 +164,7 @@ ${body}
 <p>${Object.entries(alts || {}).filter(([k]) => k !== l).map(([k, v]) => `<a href="${v}" hreflang="${k}" lang="${k}">${LN[k]}</a>`).join(' · ')}</p>
 <p><bdi>Balázs Béla utca 39, 1094 Budapest</bdi> · <a href="tel:+36705945722" dir="ltr" style="white-space:nowrap">+36 70 594 5722</a></p>
 <p>${LABEL[l].foot}</p>
+<p><bdi>${COMPANY.name}</bdi> · <a href="${U.v(l)}">${LABEL[l].priv}</a></p>
 ${AZRIM}
 </div></footer>
 </body>
@@ -170,8 +173,8 @@ ${AZRIM}
 }
 const AZRIM = '<a class="azc" href="https://www.azrimstudio.com/?utm_source=aradimcf&amp;utm_medium=credit&amp;utm_campaign=products" target="_blank" rel="noopener" title="Azrim Studio — design &amp; web development, Budapest"><img src="/img/azrim.png" alt="Azrim Studio" width="18" height="18"><span>Designed &amp; developed by <b>AZRIM STUDIO</b></span><span class="azs">·</span><span class="azu">azrimstudio.com</span></a>';
 const LABEL = {
-  en: { all: 'Products', ship: 'Shipping', shop: 'Online shop', foot: T.en.foot }, hu: { all: 'Termékek', ship: 'Szállítás', shop: 'Webshop', foot: T.hu.foot },
-  fa: { all: 'محصولات', ship: 'ارسال', shop: 'فروشگاه آنلاین', foot: T.fa.foot }, de: { all: 'Produkte', ship: 'Versand', shop: 'Onlineshop', foot: 'Mo–Fr 10–13 und 15–20 Uhr · Sa 10–14 Uhr · So geschlossen' },
+  en: { all: 'Products', ship: 'Shipping', shop: 'Online shop', priv: 'Privacy and company details', foot: T.en.foot }, hu: { all: 'Termékek', ship: 'Szállítás', shop: 'Webshop', priv: 'Adatkezelés és cégadatok', foot: T.hu.foot },
+  fa: { all: 'محصولات', ship: 'ارسال', shop: 'فروشگاه آنلاین', priv: 'حریم خصوصی و مشخصات شرکت', foot: T.fa.foot }, de: { all: 'Produkte', ship: 'Versand', shop: 'Onlineshop', priv: 'Datenschutz und Firmendaten (Englisch)', foot: 'Mo–Fr 10–13 und 15–20 Uhr · Sa 10–14 Uhr · So geschlossen' },
 };
 const crumbs = list => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: list.map(([n, u], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: SITE + u })) });
 const crumbHtml = list => `<nav class="cr">${list.map(([n, u], i) => i < list.length - 1 ? `<a href="${u}">${esc(n)}</a> › ` : esc(n)).join('')}</nav>`;
@@ -197,6 +200,13 @@ for (const [l, s] of Object.entries(SHIP)) {
     ld: [{ '@context': 'https://schema.org', '@type': 'WebPage', name: s.h, url: SITE + U.s(l), inLanguage: l, about: STORE }],
     body: `<div class="tx"><h1 style="margin:28px 0 12px">${s.h}</h1><p>${s.p}</p><div class="ct"><a class="bt m" href="${wa(s.m)}" rel="noopener">${s.c}</a></div>${s.s.map(([h, b]) => `<h2>${h}</h2>${b}`).join('\n')}</div>` }));
   urls.push([U.s(l), sAlts]);
+}
+// ---------- privacy notice ----------
+const vAlts = Object.fromEntries(Object.keys(PRIVACY).map(l => [l, U.v(l)]));
+for (const [l, s] of Object.entries(PRIVACY)) {
+  write(`${l}/privacy/index.html`, page({ l, title: s.t, desc: s.d, url: U.v(l), alts: vAlts, ld: [],
+    body: `<div class="tx"><h1 style="margin:28px 0 8px">${s.h}</h1><p style="color:var(--mut)">${s.up}</p><p>${s.p}</p>${s.s.map(([h, b]) => `<h2>${h}</h2>${b}`).join('\n')}</div>` }));
+  urls.push([U.v(l), vAlts]);
 }
 const keep = new Set();
 for (const l of LANGS) {
