@@ -1414,7 +1414,7 @@ function normSearch(x){
 }
 function matchesSearch(p,q){
   const ov=catalogOverrides[p.id]||{};
-  const hay=normSearch([p.name,ov.name,ov.name_en,ov.name_hu,fixName(ov.name_en),fixName(ov.name_hu),(nameTranslations[p.name]||'').replace('|',' ')].filter(Boolean).join(' '));
+  const hay=normSearch([p.name,ov.name,ov.name_en,ov.name_hu,fixName(ov.name_en),fixName(ov.name_hu),(nameTranslations[p.name]||'').replace('|',' '),...(nameTranslations[p.name]||'').split('|').map(fixName),getProductName(p)].filter(Boolean).join(' '));
   return normSearch(q).split(' ').every(w=>hay.includes(w));
 }
 
