@@ -21,14 +21,8 @@
 <meta property="og:url" content="https://aradimcf.com/shop">
 <meta property="og:description" content="Iranian &amp; international grocery in Budapest — order online, pick up or home delivery.">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<!-- Google Analytics GA4 - replace G-XXXXXXXXXX with your Measurement ID -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-XXXXXXXXXX');
-</script>
+<script defer src="/ga.js"></script>
+<script src="/name-fixes.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -984,13 +978,13 @@ function getProductName(p){
   const ov = catalogOverrides[p.id]||{};
   // Check manual overrides first
   if(currentLang === 'fa') return ov.name || p.name;
-  if(currentLang === 'en' && ov.name_en && !/[؀-ۿ]/.test(ov.name_en)) return ov.name_en;
-  if(currentLang === 'hu' && ov.name_hu && !/[؀-ۿ]/.test(ov.name_hu)) return ov.name_hu;
+  if(currentLang === 'en' && ov.name_en && !/[؀-ۿ]/.test(ov.name_en)) return fixName(ov.name_en);
+  if(currentLang === 'hu' && ov.name_hu && !/[؀-ۿ]/.test(ov.name_hu)) return fixName(ov.name_hu);
   // Fall back to translation table
   const tr = nameTranslations[p.name];
   if(!tr) return ov.name || p.name;
   const parts = tr.split('|');
-  return currentLang === 'en' ? parts[0] : parts[1];
+  return fixName(currentLang === 'en' ? parts[0] : parts[1]);
 }
 
 function getProductNameById(id){
@@ -1185,8 +1179,6 @@ function trackPageView(){
   analyticsData.sessions.push(session);
   if(analyticsData.sessions.length > 500) analyticsData.sessions = analyticsData.sessions.slice(-500);
   saveAnalytics();
-  // GA4 event
-  if(typeof gtag !== 'undefined') gtag('event', 'page_view', {page_title:'ARADI Catalog'});
 }
 
 function trackSearch(q){
@@ -1201,7 +1193,7 @@ function trackProductView(productId, productName){
   if(!analyticsData.productViews[productId]) analyticsData.productViews[productId]={name:productName,views:0};
   analyticsData.productViews[productId].views++;
   saveAnalytics();
-  if(typeof gtag !== 'undefined') gtag('event', 'view_item', {item_id:productId, item_name:productName});
+  if(typeof gtag !== 'undefined') gtag('event', 'view_item', {currency:'HUF', items:[{item_id:String(productId), item_name:productName}]});
 }
 
 function trackAddToCart(productId, productName, price){
@@ -1209,13 +1201,13 @@ function trackAddToCart(productId, productName, price){
   analyticsData.cartAdds[productId].adds++;
   analyticsData.cartAdds[productId].revenue += price||0;
   saveAnalytics();
-  if(typeof gtag !== 'undefined') gtag('event', 'add_to_cart', {item_id:productId, item_name:productName, value:price});
+  if(typeof gtag !== 'undefined') gtag('event', 'add_to_cart', {currency:'HUF', value:price||0, items:[{item_id:String(productId), item_name:productName, price:price||0, quantity:1}]});
 }
 
 function trackOrder(total){
   analyticsData.orders++;
   saveAnalytics();
-  if(typeof gtag !== 'undefined') gtag('event', 'purchase', {value:total, currency:'HUF'});
+  if(typeof gtag !== 'undefined') gtag('event', 'purchase', {transaction_id:'web-'+Date.now(), value:total, currency:'HUF'});
 }
 
 function saveAnalytics(){ localStorage.setItem('aradi_analytics', JSON.stringify(analyticsData)); }
@@ -1421,7 +1413,7 @@ function normSearch(x){
 }
 function matchesSearch(p,q){
   const ov=catalogOverrides[p.id]||{};
-  const hay=normSearch([p.name,ov.name,ov.name_en,ov.name_hu,(nameTranslations[p.name]||'').replace('|',' ')].filter(Boolean).join(' '));
+  const hay=normSearch([p.name,ov.name,ov.name_en,ov.name_hu,fixName(ov.name_en),fixName(ov.name_hu),(nameTranslations[p.name]||'').replace('|',' ')].filter(Boolean).join(' '));
   return normSearch(q).split(' ').every(w=>hay.includes(w));
 }
 

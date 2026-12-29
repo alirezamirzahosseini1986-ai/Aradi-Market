@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { ABOUT } from './about.mjs';
 
 const ROOT = process.env.SITE_ROOT || process.cwd();
 const SITE = 'https://aradimcf.com';
@@ -25,8 +26,11 @@ function between(a, b) {
   const j = shop.indexOf(b, i); if (j < 0) throw new Error('end not found for: ' + a);
   return shop.slice(i, j + b.length);
 }
-const ctx = {};
-vm.runInNewContext(
+const ctx = { window: {} };
+vm.createContext(ctx);
+vm.runInContext(read('name-fixes.js'), ctx);
+const fixName = ctx.window.fixName;
+vm.runInContext(
   between('const nameTranslations = {', '\n};').replace('const ', 'var ') + '\n' +
   between('function categorize(', '\n}\n') + '\nthis.tr=nameTranslations;this.categorize=categorize;', ctx);
 
@@ -72,7 +76,7 @@ for (const p of products) {
   const ov = ovBy.get(String(p.id)) || {};
   const tr = (ctx.tr[p.name] || '|').split('|');
   const ok = (...a) => a.find(x => x && !faRe.test(x));
-  const name = { fa: ov.name_fa || p.name, en: ok(ov.name_en, tr[0]), hu: ok(ov.name_hu, tr[1]) };
+  const name = { fa: ov.name_fa || p.name, en: fixName(ok(ov.name_en, tr[0])), hu: fixName(ok(ov.name_hu, tr[1])) };
   for (const l of ['en', 'hu']) if (!name[l]) name[l] = null; // not translated yet
   const lots = batches.filter(b => String(b.product_id) === String(p.id) && !(b.stock != null && b.stock <= 0) && !(b.expiry_date && new Date(b.expiry_date + 'T23:59:59') < new Date()));
   const sale = lots.filter(b => b.sale_price != null && Number(b.sale_price) < Number(p.price))
@@ -84,7 +88,7 @@ for (const p of products) {
   if (!cats.length) cats = ['snack'];
   const key = String(p.id);
   slugs[key] ||= [slugify(name.en || name.hu || ''), key].filter(Boolean).join('-'); // the address never changes after the first build
-  items.push({ id: p.id, name, slug: slugs[key], price: Number(sale ? sale.sale_price : p.price), old: sale ? Number(p.price) : null, out: !!out, cats, img: /^https:\/\//.test(p.image_url || '') ? p.image_url : null, cool: cats.some(c => COOL.has(c)), glass: cats.some(c => GLASS.has(c)) });
+  items.push({ id: p.id, name, slug: slugs[key], about: ABOUT.find(a => a[0].test(p.name.trim())) || null, price: Number(sale ? sale.sale_price : p.price), old: sale ? Number(p.price) : null, out: !!out, cats, img: /^https:\/\//.test(p.image_url || '') ? p.image_url : null, cool: cats.some(c => COOL.has(c)), glass: cats.some(c => GLASS.has(c)) });
 }
 
 // ---------- texts ----------
@@ -117,6 +121,7 @@ header a{color:#fff;text-decoration:none}.b{display:flex;gap:10px;align-items:ce
 .pr{font-size:28px;font-weight:800;margin:12px 0 4px}.pr s{font-size:17px;font-weight:400;color:var(--mut);margin-inline-end:8px}
 .st{font-weight:700;color:var(--lk)}.st.o{color:var(--mut)}.ct{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
 .bt{display:inline-block;padding:12px 18px;border-radius:12px;font-weight:700;text-decoration:none;border:1px solid var(--line);background:var(--card)}.bt.m{background:var(--g);border-color:var(--g);color:#fff}
+.ab{margin-top:12px;max-width:60ch}.np{object-fit:contain;padding:18%}
 .nt{border-top:1px solid var(--line);padding-top:14px;margin-top:14px;color:var(--mut)}.nt p+p{margin-top:8px}
 .gr{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 .gr a{display:block;height:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;color:var(--tx)}
@@ -145,6 +150,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <link rel="icon" href="/favicon-48.png">
 <link rel="preload" href="/fonts/${l === 'fa' ? 'vazirmatn-arabic' : 'inter-latin'}.woff2" as="font" type="font/woff2" crossorigin>
 ${(ld || []).map(o => `<script type="application/ld+json">${json(o)}</script>`).join('\n')}
+<script defer src="/ga.js"></script>
 <style>${CSS}</style>
 </head>
 <body>
@@ -169,7 +175,7 @@ const LABEL = {
 };
 const crumbs = list => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: list.map(([n, u], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: SITE + u })) });
 const crumbHtml = list => `<nav class="cr">${list.map(([n, u], i) => i < list.length - 1 ? `<a href="${u}">${esc(n)}</a> › ` : esc(n)).join('')}</nav>`;
-const card = (i, l) => `<li><a href="${U.p(l, i)}">${i.img ? `<img class="ph" src="${esc(i.img)}" alt="${esc(i.name[l])}" loading="lazy" width="300" height="300">` : '<div class="ph"></div>'}<span>${esc(i.name[l])}</span><b>${ft(i.price, l)}${i.out ? ` <small>${T[l].outS}</small>` : ''}</b></a></li>`;
+const card = (i, l) => `<li><a href="${U.p(l, i)}">${i.img ? `<img class="ph" src="${esc(i.img)}" alt="${esc(i.name[l])}" loading="lazy" width="300" height="300">` : `<img class="ph np" src="/img/cats/${i.cats[0]}.webp" alt="" loading="lazy" width="300" height="300">`}<span>${esc(i.name[l])}</span><b>${ft(i.price, l)}${i.out ? ` <small>${T[l].outS}</small>` : ''}</b></a></li>`;
 
 // ---------- shipping page ----------
 const SHIP = {
@@ -216,10 +222,11 @@ for (const l of LANGS) {
     const cr = [[t.homeN, t.home], [t.cat, U.all(l)], [cn, U.c(l, i.cats[0])], [n, u]];
     const more = byStock(mine.filter(x => x !== i && x.cats.includes(i.cats[0]) && !x.out)).slice(0, 6);
     const other = l === 'fa' ? i.name.en : i.name.fa;
-    const ld = { '@context': 'https://schema.org', '@type': 'Product', name: n, sku: String(i.id), category: cn, ...(other ? { alternateName: other } : {}), ...(i.img ? { image: [i.img] } : {}), offers: { '@type': 'Offer', url: SITE + u, price: i.price, priceCurrency: 'HUF', availability: 'https://schema.org/' + (i.out ? 'OutOfStock' : 'InStock'), seller: STORE } };
+    const about = i.about ? i.about[1 + ci(l)] : null;
+    const ld = { '@context': 'https://schema.org', '@type': 'Product', name: n, ...(about ? { description: about } : {}), sku: String(i.id), category: cn, ...(other ? { alternateName: other } : {}), ...(i.img ? { image: [i.img] } : {}), offers: { '@type': 'Offer', url: SITE + u, price: i.price, priceCurrency: 'HUF', availability: 'https://schema.org/' + (i.out ? 'OutOfStock' : 'InStock'), seller: STORE } };
     const f = u.slice(1) + 'index.html'; keep.add(f);
     write(f, page({ l, title: t.buy(n), desc: t.desc(n, pr, cn) + (i.cool ? '.' : t.descPost), url: u, alts, img: i.img, ld: [ld, crumbs(cr)],
-      body: `${crumbHtml(cr)}<div class="pd">${i.img ? `<img class="ph" src="${esc(i.img)}" alt="${esc(n)}" width="800" height="800">` : '<div class="ph"></div>'}<div><h1>${esc(n)}</h1>${other ? `<p style="color:var(--mut)"><bdi lang="${l === 'fa' ? 'en' : 'fa'}">${esc(other)}</bdi></p>` : ''}<p class="pr">${i.old ? `<s>${ft(i.old, l)}</s>` : ''}${pr}</p><p class="st${i.out ? ' o' : ''}">${i.out ? t.outS : t.inS}</p><div class="ct"><a class="bt m" href="/shop?lang=${l}&amp;p=${i.id}">${t.order}</a><a class="bt" href="${esc(wa(n + ' ' + SITE + u))}" rel="noopener">${t.wa}</a></div><div class="nt"><p>${t.pick}</p><p>${i.cool ? t.cool : t.post + (i.glass ? ' ' + GLASS_T[l] : '')} <a href="${U.s(l)}">${t.ship}</a></p></div></div></div>${more.length ? `<h2>${t.same}</h2><ul class="gr">${more.map(x => card(x, l)).join('')}</ul>` : ''}` }));
+      body: `${crumbHtml(cr)}<div class="pd">${i.img ? `<img class="ph" src="${esc(i.img)}" alt="${esc(n)}" width="800" height="800">` : `<img class="ph np" src="/img/cats/${i.cats[0]}.webp" alt="" width="800" height="800">`}<div><h1>${esc(n)}</h1>${other ? `<p style="color:var(--mut)"><bdi lang="${l === 'fa' ? 'en' : 'fa'}">${esc(other)}</bdi></p>` : ''}<p class="pr">${i.old ? `<s>${ft(i.old, l)}</s>` : ''}${pr}</p><p class="st${i.out ? ' o' : ''}">${i.out ? t.outS : t.inS}</p>${about ? `<p class="ab">${esc(about)}</p>` : ''}<div class="ct"><a class="bt m" href="/shop?lang=${l}&amp;p=${i.id}">${t.order}</a><a class="bt" href="${esc(wa(n + ' ' + SITE + u))}" rel="noopener">${t.wa}</a></div><div class="nt"><p>${t.pick}</p><p>${i.cool ? t.cool : t.post + (i.glass ? ' ' + GLASS_T[l] : '')} <a href="${U.s(l)}">${t.ship}</a></p></div></div></div>${more.length ? `<h2>${t.same}</h2><ul class="gr">${more.map(x => card(x, l)).join('')}</ul>` : ''}` }));
     urls.push([u, alts]);
   }
 }

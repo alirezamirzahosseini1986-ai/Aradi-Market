@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script defer src="/ga.js"></script>
+<script src="/name-fixes.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ARÁDI Market Budapest — Iranian &amp; International Grocery | Perzsa és nemzetközi élelmiszerbolt</title>
@@ -959,8 +961,8 @@ function categorize(name){
 
 function getProductName(p){
   if(currentLang==='fa') return p.name_fa || p.name;
-  if(currentLang==='hu') return p.name_hu || p.name_en || NAME_TRANSLATIONS[p.name] || p.name;
-  return p.name_en || NAME_TRANSLATIONS[p.name] || p.name;
+  if(currentLang==='hu') return fixName(p.name_hu || p.name_en || NAME_TRANSLATIONS[p.name] || p.name);
+  return fixName(p.name_en || NAME_TRANSLATIONS[p.name] || p.name);
 }
 
 function getProductBenefits(p){
