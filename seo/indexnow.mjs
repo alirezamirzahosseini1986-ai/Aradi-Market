@@ -9,5 +9,10 @@ if (process.argv[2] !== 'all') {
   urls = urls.filter(u => ch.has(u));
 }
 if (!urls.length) { console.log('IndexNow: nothing to send'); process.exit(0); }
-const r = await fetch('https://api.indexnow.org/indexnow', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ host: HOST, key: KEY, keyLocation: `https://${HOST}/${KEY}.txt`, urlList: urls }) });
-console.log(`IndexNow: ${urls.length} addresses, HTTP ${r.status}`); // 200 or 202 = accepted; never fails the build
+const body = JSON.stringify({ host: HOST, key: KEY, keyLocation: `https://${HOST}/${KEY}.txt`, urlList: urls });
+// one accepting engine passes the addresses on to the others; a new key can be refused (403) until it has been checked
+const k = await fetch(`https://${HOST}/${KEY}.txt`); console.log(`key file: HTTP ${k.status}, ${(await k.text()).trim() === KEY ? 'correct' : 'WRONG'}`);
+for (const e of ['https://api.indexnow.org/indexnow', 'https://www.bing.com/indexnow', 'https://search.seznam.cz/indexnow']) {
+  const r = await fetch(e, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body }).catch(x => ({ status: x.message, text: async () => '' }));
+  console.log(`IndexNow: ${urls.length} addresses to ${new URL(e).host}, HTTP ${r.status} ${(await r.text()).slice(0, 200)}`); // 200 or 202 = accepted; never fails the build
+}
