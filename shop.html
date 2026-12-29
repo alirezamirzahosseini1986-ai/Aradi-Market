@@ -1,6 +1,17 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
+<script>/* v26 low-egress images: product photos via the free wsrv.nl image cache (smaller WebP, cached 1 year); falls back to the original if it fails */
+(function(){
+  var SB='.supabase.co/storage/v1/object/public/';
+  window.aImg=function(u,w){ u=String(u||''); if(!u||u.indexOf(SB)<0||u.indexOf('wsrv.nl')>=0) return u;
+    return 'https://wsrv.nl/?url='+encodeURIComponent(u)+'&w='+(w||480)+'&output=webp&q=78&we'; };
+  window.addEventListener('error',function(e){ var t=e.target;
+    if(!t||t.tagName!=='IMG'||!/^https:\/\/wsrv\.nl\/\?url=/.test(t.src)) return;
+    var m=t.src.match(/[?&]url=([^&]+)/); if(!m) return;
+    e.stopImmediatePropagation(); t.src=decodeURIComponent(m[1]); },true);
+})();
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>ARÁDI Market — فروشگاه آنلاین | Iranian &amp; International Grocery Budapest</title>
@@ -1468,7 +1479,7 @@ function productCard(p, t){
   if(out){ badge=`<div class="stock-badge out">${t.outOfStock}</div>`; overlay=`<div class="sold-overlay">${t.outOfStock}</div>`; }
   else if(low){ badge=`<div class="stock-badge low">${t.lowStock.replace('{n}',qty)}</div>`; }
   const imgHtml = p.image_url
-    ? `<img src="${p.image_url}" alt="${p.name}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+    ? `<img src="${aImg(p.image_url,480)}" alt="${p.name}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
     : '';
   const emoji = getEmoji(p._cats);
   let priceHtml = '';
@@ -1686,7 +1697,7 @@ function renderCart(){
   if(!cart.length){ itemsEl.innerHTML=''; emptyEl.style.display='block'; footerEl.style.display='none'; return; }
   emptyEl.style.display='none'; footerEl.style.display='block';
   itemsEl.innerHTML=cart.map(item=>`<div class="cart-item">
-    ${item.image_url?`<img src="${item.image_url}" class="cart-item-img" alt="${item.name}">`:`<div class="cart-item-img" style="display:flex;align-items:center;justify-content:center;font-size:24px">${getEmoji(item.cats)}</div>`}
+    ${item.image_url?`<img src="${aImg(item.image_url,160)}" class="cart-item-img" alt="${item.name}">`:`<div class="cart-item-img" style="display:flex;align-items:center;justify-content:center;font-size:24px">${getEmoji(item.cats)}</div>`}
     <div class="cart-item-info">
       <div class="cart-item-name">${getProductNameById(item.id)}</div>
       <div class="cart-item-price">${item.price!==null?((item.orig_price&&item.orig_price>item.price?`<span style="text-decoration:line-through;color:#bbb;font-weight:400;font-size:11px">${(item.orig_price*item.qty).toLocaleString()}</span> `:'')+(item.price*item.qty).toLocaleString()+' '+t.ft):'—'}</div>
@@ -3805,7 +3816,7 @@ function asRenderItem(it){
       const p=products.find(x=>x.id===id); if(!p) return;
       const out=isOut(p), c=asEl('button','as-card'+(out?' out':'')); c.type='button';
       c.appendChild(asEl('span','num',String(i+1)));
-      if(p.image_url){ const im=document.createElement('img'); im.src=p.image_url; im.alt=''; im.loading='lazy'; c.appendChild(im); } else c.appendChild(asEl('span','ph',getEmoji(p._cats)));
+      if(p.image_url){ const im=document.createElement('img'); im.src=aImg(p.image_url,360); im.alt=''; im.loading='lazy'; c.appendChild(im); } else c.appendChild(asEl('span','ph',getEmoji(p._cats)));
       const nm=asEl('span','nm',getProductName(p)); nm.dir='auto'; c.appendChild(nm);
       c.appendChild(out?asEl('span','no',T[currentLang].outOfStock):asEl('span','pr',getEffectivePrice(p).toLocaleString()+' Ft'));
       if(!out) c.onclick=()=>asSend(asT('این را می‌خواهم: ','I want this one: ','Ezt kérem: ')+getProductName(p)+' [id:'+p.id+']', {display:'👉 '+getProductName(p)});
@@ -5541,7 +5552,7 @@ db.rpc=async function(fn,args){
     return p.length===1?'−'+p[0]+'% '+L3('تخفیف','off','kedvezmény'):L3('با تخفیف','discounted','kedvezményes');
   }
   function optImgs(o){
-    const im=o.items.filter(i=>i.image_url).slice(0,2).map(i=>`<img src="${escH(i.image_url)}" alt="" loading="lazy">`).join('');
+    const im=o.items.filter(i=>i.image_url).slice(0,2).map(i=>`<img src="${escH(aImg(i.image_url,160))}" alt="" loading="lazy">`).join('');
     return im||'<span>🎁</span>';
   }
   function sub(){ try { return getOrderTotals().sub; } catch(e){ return 0; } }
@@ -5740,7 +5751,7 @@ db.rpc=async function(fn,args){
     const cid=String(c.id);
     const optText=o=>T3(o,'label')||o.items.map(i=>(i.qty>1?i.qty+'× ':'')+i.name).join(' + ');
     const deal=o=>o.items.every(i=>Number(i.pct)>=100)?'🎁 '+L3('رایگان','Free','Ingyenes'):'−'+o.items[0].pct+'% '+L3('تخفیف','off','kedvezmény');
-    const img=o=>o.items.filter(i=>i.image_url).slice(0,2).map(i=>`<img src="${escH(i.image_url)}" alt="">`).join('')||'<span>🎁</span>';
+    const img=o=>o.items.filter(i=>i.image_url).slice(0,2).map(i=>`<img src="${escH(aImg(i.image_url,160))}" alt="">`).join('')||'<span>🎁</span>';
     box.innerHTML=`<div class="bx"><div style="font-size:40px;text-align:center">🎁</div>
       <h3>${escH(T3(c,'title'))}</h3>
       <p>${L3('شما عضو باشگاه هستید و یک هدیه همراه این سفارش می‌گیرید. لطفاً یکی را انتخاب کنید:','You are a club member and get a gift with this order. Please choose one:','Ön klubtag, és ajándékot kap ehhez a rendeléshez. Kérjük, válasszon egyet:')}</p>
